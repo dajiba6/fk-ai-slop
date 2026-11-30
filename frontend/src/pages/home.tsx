@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router"
-import { Check, ChevronDown, Shuffle, X } from "lucide-react"
+import { Check, EyeOff, LayoutGrid, ListTodo, Shuffle, Star, Users, X, type LucideIcon } from "lucide-react"
 
 import { Avatar } from "@/components/avatar"
 import { FeedGrid, FeedSkeleton } from "@/components/feed"
@@ -8,15 +8,15 @@ import { useAdmin, usePagedFeed, useSources } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 
 const PILL =
-  "inline-flex h-10 flex-none items-center gap-1.5 rounded-full border px-[18px] text-sm font-medium whitespace-nowrap hover:border-[#c8c8c8]"
-const PILL_ACTIVE = "border-foreground bg-foreground font-semibold text-background hover:border-foreground"
+  "relative inline-flex size-10 flex-none items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground [&_svg]:size-[18px]"
+const PILL_ACTIVE = "bg-foreground/[0.07] text-foreground"
 
 function Pills({
   links,
   extra,
   panel,
 }: {
-  links: { to: string; label: string; active: boolean }[]
+  links: { to: string; label: string; icon: LucideIcon; active: boolean }[]
   extra?: ReactNode
   panel?: ReactNode
 }) {
@@ -65,12 +65,19 @@ function Pills({
     <div className="relative py-2">
       <nav
         ref={strip}
-        className="scrollbar-none flex gap-2 overflow-x-auto"
+        className="scrollbar-none flex gap-1 overflow-x-auto"
         style={{ maskImage: fade, WebkitMaskImage: fade }}
       >
         {links.map((link) => (
-          <Link key={link.to} to={link.to} data-active={link.active} className={cn(PILL, link.active && PILL_ACTIVE)}>
-            {link.label}
+          <Link
+            key={link.to}
+            to={link.to}
+            data-active={link.active}
+            title={link.label}
+            aria-label={link.label}
+            className={cn(PILL, link.active && PILL_ACTIVE)}
+          >
+            <link.icon />
           </Link>
         ))}
         {extra}
@@ -123,6 +130,7 @@ export function HomePage() {
     {
       to: href({ tab: null }),
       label: "全部",
+      icon: LayoutGrid,
       active: tab === "all",
     },
     ...(admin
@@ -130,16 +138,19 @@ export function HomePage() {
           {
             to: href({ tab: "unread" }),
             label: "未看",
+            icon: EyeOff,
             active: tab === "unread",
           },
           {
             to: href({ tab: "later" }),
             label: "稍后看",
+            icon: ListTodo,
             active: tab === "later",
           },
           {
             to: href({ tab: "favorite" }),
             label: "收藏",
+            icon: Star,
             active: tab === "favorite",
           },
         ]
@@ -210,31 +221,29 @@ export function HomePage() {
                 <button
                   onClick={() => setPicking(!picking)}
                   aria-expanded={picking}
-                  className={cn(PILL, selected.length > 0 && PILL_ACTIVE)}
+                  title={creatorLabel}
+                  aria-label={creatorLabel}
+                  className={cn(PILL, (picking || selected.length > 0) && PILL_ACTIVE)}
                 >
-                  {creatorLabel}
-                  <ChevronDown className={cn("size-4 transition-transform", picking && "rotate-180")} />
+                  <Users />
+                  {selected.length > 0 && (
+                    <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-foreground text-[10px] font-semibold text-background">
+                      {selected.length}
+                    </span>
+                  )}
                 </button>
               )}
-              {shuffle ? (
-                <span className={cn(PILL, PILL_ACTIVE, "gap-0 pr-1.5")}>
-                  <button onClick={reshuffle} title="重新洗牌" className="inline-flex items-center gap-1.5">
-                    <Shuffle className="size-4" />
-                    随机
-                  </button>
-                  <button
-                    onClick={() => setShuffle(null)}
-                    aria-label="按时间排序"
-                    title="按时间排序"
-                    className="ml-1.5 flex size-7 items-center justify-center rounded-full hover:bg-background/20"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </span>
-              ) : (
-                <button onClick={reshuffle} title="随机排列" className={PILL}>
-                  <Shuffle className="size-4" />
-                  随机
+              <button
+                onClick={reshuffle}
+                title={shuffle ? "重新洗牌" : "随机排列"}
+                aria-label={shuffle ? "重新洗牌" : "随机排列"}
+                className={cn(PILL, shuffle && PILL_ACTIVE)}
+              >
+                <Shuffle />
+              </button>
+              {shuffle && (
+                <button onClick={() => setShuffle(null)} title="按时间排序" aria-label="按时间排序" className={PILL}>
+                  <X />
                 </button>
               )}
             </>
