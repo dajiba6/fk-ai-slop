@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router"
-import { useQuery } from "@tanstack/react-query"
 import { Check, ChevronDown, Shuffle, X } from "lucide-react"
 
 import { Avatar } from "@/components/avatar"
 import { FeedGrid, FeedSkeleton } from "@/components/feed"
-import { api, type TopicCount } from "@/lib/api"
 import { useAdmin, usePagedFeed, useSources } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 
@@ -99,11 +97,9 @@ export function HomePage() {
   const tab = params.get("tab") ?? "all"
   const source = params.get("source") ?? ""
   const shuffle = params.get("shuffle") ?? ""
-  const topic = params.get("topic") ?? ""
   const selected = source.split(",").filter(Boolean)
   const sources = useSources()
-  const topics = useQuery({ queryKey: ["topics"], queryFn: () => api.get<TopicCount[]>("/api/topics") })
-  const feed = usePagedFeed("/api/feed", { tab, source, shuffle, topic })
+  const feed = usePagedFeed("/api/feed", { tab, source, shuffle })
 
   const setShuffle = (seed: string | null) => {
     const next = new URLSearchParams(params)
@@ -244,27 +240,6 @@ export function HomePage() {
             </>
           }
         />
-        {(topics.data?.length ?? 0) > 0 && (
-          <nav className="scrollbar-none flex gap-1.5 overflow-x-auto pb-2">
-            {topics.data!.map((t) => {
-              const on = t.tag === topic
-              return (
-                <Link
-                  key={t.tag}
-                  to={href({ topic: on ? null : t.tag })}
-                  aria-pressed={on}
-                  className={cn(
-                    "inline-flex h-7 flex-none items-center gap-1 rounded-full px-3 text-xs whitespace-nowrap text-muted-foreground hover:text-foreground",
-                    on ? "bg-accent-brand/10 font-semibold text-accent-brand hover:text-accent-brand" : "bg-card-soft",
-                  )}
-                >
-                  #{t.tag}
-                  <span className="tabular-nums opacity-60">{t.n}</span>
-                </Link>
-              )
-            })}
-          </nav>
-        )}
       </div>
       {feed.isPending ? (
         <FeedSkeleton />
@@ -285,8 +260,6 @@ export function HomePage() {
             "都看完了。"
           ) : tab === "favorite" ? (
             "还没有收藏的内容。"
-          ) : topic ? (
-            `筛选条件下没有「${topic}」的内容。`
           ) : selected.length ? (
             "选中的博主还没有内容。"
           ) : (

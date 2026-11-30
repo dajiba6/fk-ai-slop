@@ -10,6 +10,7 @@ import { HomePage } from "@/pages/home"
 import { PostPage } from "@/pages/post"
 import { PublicationPage } from "@/pages/publication"
 import { SearchPage } from "@/pages/search"
+import { TagsPage } from "@/pages/tags"
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } },
@@ -25,6 +26,7 @@ const router = createBrowserRouter([
       { path: "/archive", element: <ArchivePage /> },
       { path: "/history", element: <HistoryPage /> },
       { path: "/search", element: <SearchPage /> },
+      { path: "/tags", element: <TagsPage /> },
       { path: "/admin", element: <AdminPage /> },
       { path: "*", element: <p className="py-24 text-center text-muted-foreground">页面不存在。</p> },
     ],

@@ -121,11 +121,6 @@ def tags_for(ids):
     return out
 
 
-def topic_counts():
-    return [dict(row) for row in connect().execute(
-        "SELECT tag, COUNT(*) n FROM item_tags WHERE kind='topic' GROUP BY tag ORDER BY n DESC")]
-
-
 def replace_chunks(item_id, chunks):
     conn = connect()
     conn.execute("BEGIN IMMEDIATE")

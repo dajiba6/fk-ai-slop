@@ -97,7 +97,9 @@ export type Overview = {
   embedded: { done: number; total: number }
 }
 
-export type TopicCount = { tag: string; n: number }
+export type TaggedItem = FeedItem & { entities: string[] }
+
+export type TagGraph = { topics: string[]; items: TaggedItem[] }
 
 export type WatchStats = {
   views: { at: string; source: string }[]

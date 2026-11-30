@@ -277,7 +277,7 @@ export function PostPage() {
             {topics.map((tag) => (
               <Link
                 key={tag}
-                to={`/?topic=${encodeURIComponent(tag)}`}
+                to={`/tags?t=${encodeURIComponent(tag)}`}
                 className="rounded-full bg-accent-brand/10 px-2.5 py-1 font-medium text-accent-brand hover:bg-accent-brand/15"
               >
                 #{tag}
@@ -286,7 +286,7 @@ export function PostPage() {
             {entities.map((name) => (
               <Link
                 key={name}
-                to={`/search?q=${encodeURIComponent(name)}&mode=keyword`}
+                to={`/tags?e=${encodeURIComponent(name)}`}
                 className="rounded-full bg-card-soft px-2.5 py-1 text-muted-foreground hover:text-foreground"
               >
                 {name}

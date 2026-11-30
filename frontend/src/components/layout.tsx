@@ -27,6 +27,9 @@ function TopBar() {
           <NavLink to="/archive" className={navClass}>
             归档
           </NavLink>
+          <NavLink to="/tags" className={navClass}>
+            标签
+          </NavLink>
           <NavLink to="/search" className={navClass}>
             搜索
           </NavLink>

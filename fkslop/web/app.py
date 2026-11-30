@@ -157,11 +157,16 @@ def feed(request: Request, tab: str = "all", source: str = "", kind: str = "", s
     return page(rows, request)
 
 
-@app.get("/api/topics")
-def topics():
-    """Topics in the fixed list's order, only those that some item carries."""
-    counts = {row["tag"]: row["n"] for row in db.topic_counts()}
-    return [{"tag": tag, "n": counts[tag]} for tag in TOPICS if tag in counts]
+@app.get("/api/tags")
+def tagged_items(request: Request):
+    """Every tagged item with its topics and entities, newest first, for the tag graph."""
+    ids = [row[0] for row in db.connect().execute("SELECT DISTINCT item_id FROM item_tags")]
+    rows = sorted(retrieval.items_by_ids(ids).values(), key=lambda row: row["published_ts"] or 0, reverse=True)
+    tags = db.tags_for([row["id"] for row in rows])
+    items = feed_items(rows, request)
+    for item in items:
+        item["entities"] = (tags.get(item["id"]) or {}).get("entities", [])
+    return {"topics": list(TOPICS), "items": items}
 
 
 @app.get("/api/sources")
