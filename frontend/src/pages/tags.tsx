@@ -110,7 +110,7 @@ export function TagsPage() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="font-serif text-3xl font-bold">标签</h1>
         <p className="text-sm text-muted-foreground">
-          {items.length} 条内容有标签 · 点标签筛选（可多选），点小圆点打开视频，拖动画布平移、滚轮缩放
+          {data.isPending ? "加载中…" : `${items.length} 条内容有标签`} · 点标签筛选（可多选），点小圆点打开视频，拖动画布平移、滚轮缩放
         </p>
       </div>
 
@@ -185,11 +185,13 @@ export function TagsPage() {
         </p>
       )}
 
-      <h2 className="mt-10 mb-4 text-lg font-bold">
-        {picking ? `筛选出 ${matched.length} 条` : `全部 ${items.length} 条`}
-      </h2>
+      {!data.isPending && (
+        <h2 className="mt-10 mb-4 text-lg font-bold">
+          {picking ? `筛选出 ${matched.length} 条` : `全部 ${items.length} 条`}
+        </h2>
+      )}
       {data.isPending ? (
-        <FeedSkeleton />
+        <div className="mt-10"><FeedSkeleton /></div>
       ) : matched.length ? (
         <FeedGrid items={matched} hasMore={false} loadingMore={false} onMore={() => {}} />
       ) : (
