@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useParams } from "react-router"
+import { Link, useLocation, useNavigate, useParams } from "react-router"
 import Markdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { toast } from "sonner"
-import { Check, ExternalLink, ListTodo, Pin, PinOff, Sparkles, Star } from "lucide-react"
+import { ArrowLeft, Check, ExternalLink, ListTodo, Pin, PinOff, Sparkles, Star } from "lucide-react"
 
 import { Avatar } from "@/components/avatar"
 import { Player, type PlayerHandle } from "@/components/player"
@@ -18,6 +18,20 @@ import { playDone, unlockSound } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 
 const WORKING = ["pending", "asr_queued", "asr_running"]
+
+function BackButton() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  return (
+    <button
+      onClick={() => (location.key === "default" ? navigate("/") : navigate(-1))}
+      className="-ml-2 mb-5 inline-flex h-9 items-center gap-1 rounded-full pr-3.5 pl-2 text-sm font-medium text-muted-foreground hover:bg-black/5 hover:text-foreground"
+    >
+      <ArrowLeft className="size-4" />
+      返回
+    </button>
+  )
+}
 const JOB_ACTIVE = ["queued", "running"]
 
 function snapshot(status: ItemStatus) {
@@ -175,7 +189,8 @@ export function PostPage() {
     return <p className="py-24 text-center text-muted-foreground">{detail.error.message}</p>
   }
 
-  const { item, source, body, paragraphs, summary, summary_job: summaryJob, read, later, favorite } = detail.data
+  const { item, source, topics, entities, body, paragraphs, summary, summary_job: summaryJob, read, later, favorite } =
+    detail.data
   const name = source?.name || item.author || "手动投递"
   const summarizing = JOB_ACTIVE.includes(summaryJob?.status ?? "") || action.isPending
   const linkOnly = item.platform === "xiaohongshu"
@@ -239,6 +254,7 @@ export function PostPage() {
     <main className="mx-auto max-w-[728px] px-5 pt-8 pb-28">
       <title>{item.title}</title>
       <header className="mb-8">
+        <BackButton />
         <h1 className="font-serif text-[32px] leading-tight font-bold tracking-tight sm:text-[40px]">{item.title}</h1>
         {item.subtitle && <p className="mt-3 font-serif text-xl leading-snug text-foreground/70">{item.subtitle}</p>}
         <div className="mt-6 flex items-center gap-3">
@@ -256,6 +272,28 @@ export function PostPage() {
             </div>
           </div>
         </div>
+        {topics.length + entities.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-1.5 text-xs">
+            {topics.map((tag) => (
+              <Link
+                key={tag}
+                to={`/?topic=${encodeURIComponent(tag)}`}
+                className="rounded-full bg-accent-brand/10 px-2.5 py-1 font-medium text-accent-brand hover:bg-accent-brand/15"
+              >
+                #{tag}
+              </Link>
+            ))}
+            {entities.map((name) => (
+              <Link
+                key={name}
+                to={`/search?q=${encodeURIComponent(name)}&mode=keyword`}
+                className="rounded-full bg-card-soft px-2.5 py-1 text-muted-foreground hover:text-foreground"
+              >
+                {name}
+              </Link>
+            ))}
+          </div>
+        )}
         <div className="mt-5 flex flex-wrap gap-2">
           {admin && (
             <>

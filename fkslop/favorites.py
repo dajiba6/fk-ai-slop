@@ -56,6 +56,7 @@ def render(iid, favorited_at):
         "platform": PLATFORM.get(meta.get("platform"), meta.get("platform")), "kind": meta.get("kind"),
         "url": meta.get("url"), "published": meta.get("published"), "duration": meta.get("duration"),
         "favorited_at": favorited_at, "has_summary": bool(summary), "has_transcript": bool(cues),
+        "topics": meta.get("topics") or [], "entities": meta.get("entities") or [],
     }
     parts = [f"---\n{yaml.safe_dump(head, allow_unicode=True, sort_keys=False)}---", f"# {meta.get('title')}"]
     if summary:

@@ -13,6 +13,7 @@ from pydantic import BaseModel, field_validator
 from fkslop import chunking, config, db, favorites, pipeline, store, worker
 from fkslop import search as retrieval
 from fkslop.mcp_server import server as mcp_server
+from fkslop.summary import TOPICS
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -85,6 +86,7 @@ def reading_state(request):
 def feed_items(rows, request):
     read, later, favorite = reading_state(request)
     sources = {s["id"]: s for s in store.load_sources()}
+    tags = db.tags_for([row["id"] for row in rows])
     out = []
     for row in rows:
         source = sources.get(row["source_id"])
@@ -96,6 +98,7 @@ def feed_items(rows, request):
             "excerpt": row["description"], "has_thumb": bool(row["has_thumb"]),
             "has_summary": bool(row["has_summary"]), "transcript": row["transcript"],
             "read": row["id"] in read, "later": row["id"] in later, "favorite": row["id"] in favorite,
+            "topics": (tags.get(row["id"]) or {}).get("topics", []),
         })
     return out
 
@@ -139,17 +142,26 @@ def site():
 
 
 @app.get("/api/feed")
-def feed(request: Request, tab: str = "all", source: str = "", kind: str = "", page_no: int = 1):
+def feed(request: Request, tab: str = "all", source: str = "", kind: str = "", shuffle: str = "", topic: str = "",
+         page_no: int = 1):
     if tab in ("later", "unread", "favorite"):
         require_admin(request)
     read, later, favorite = reading_state(request)
     source_ids = [s for s in source.split(",") if s]
     rows = retrieval.list_items(
-        source_ids=source_ids, kind=kind or None, limit=PAGE_SIZE + 1, offset=(page_no - 1) * PAGE_SIZE,
+        source_ids=source_ids, kind=kind or None, shuffle=shuffle or None, topic=topic or None,
+        limit=PAGE_SIZE + 1, offset=(page_no - 1) * PAGE_SIZE,
         include_removed=bool(source_ids),
         only_ids={"later": later, "favorite": favorite}.get(tab),
         exclude_ids=read if tab == "unread" else None)
     return page(rows, request)
+
+
+@app.get("/api/topics")
+def topics():
+    """Topics in the fixed list's order, only those that some item carries."""
+    counts = {row["tag"]: row["n"] for row in db.topic_counts()}
+    return [{"tag": tag, "n": counts[tag]} for tag in TOPICS if tag in counts]
 
 
 @app.get("/api/sources")
@@ -198,6 +210,20 @@ def viewing_history(request: Request, q: str = "", page_no: int = 1):
     return {"items": items, "has_more": len(window) > PAGE_SIZE, "total": len(matched)}
 
 
+@app.get("/api/admin/watch-stats")
+def watch_stats(request: Request):
+    """Viewing history as (time, source) pairs; the browser groups them by local day."""
+    require_admin(request)
+    entries = store.history()
+    rows = retrieval.items_by_ids([entry["id"] for entry in entries])
+    names = {source["id"]: source.get("name") or source["id"] for source in store.load_sources()}
+    names["manual"] = "手动投递"
+    views = [{"at": entry["at"], "source": rows[entry["id"]]["source_id"]}
+             for entry in entries if entry["id"] in rows and entry["at"]]
+    used = {view["source"] for view in views}
+    return {"views": views, "sources": {sid: names.get(sid, sid) for sid in used}}
+
+
 @app.post("/api/history/{iid}")
 def record_view(request: Request, iid: str):
     require_admin(request)
@@ -238,6 +264,8 @@ def item_detail(request: Request, iid: str):
             "id", "kind", "platform", "native_id", "title", "subtitle", "author", "url", "published",
             "date_approx", "duration", "transcript", "transcript_method", "transcript_note", "body_status",
             "source_id", "audio_url")},
+        "topics": meta.get("topics") or [],
+        "entities": meta.get("entities") or [],
         "source": public_source(source) if source else None,
         "body": body if meta.get("kind") == "article" or meta.get("platform") in ("xiaohongshu", "podcast") else "",
         "paragraphs": paragraphs(store.read_transcript(iid), meta.get("chapters")),

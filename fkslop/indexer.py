@@ -75,7 +75,7 @@ def embed_item(iid, batch=8):
 def rebuild():
     """Recreate the index from files. Vectors are recomputed by the embed jobs."""
     conn = db.connect()
-    for table in ("items", "chunks", "chunks_fts", "chunk_vec"):
+    for table in ("items", "item_tags", "chunks", "chunks_fts", "chunk_vec"):
         conn.execute(f"DELETE FROM {table}")
     count = 0
     for iid in store.iter_item_ids():

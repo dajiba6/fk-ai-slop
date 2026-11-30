@@ -16,6 +16,7 @@ export type FeedItem = {
   read: boolean
   later: boolean
   favorite: boolean
+  topics: string[]
 }
 
 export type FeedPage = { items: FeedItem[]; has_more: boolean }
@@ -57,6 +58,8 @@ export type ItemDetail = {
     audio_url?: string | null
   }
   source: Source | null
+  topics: string[]
+  entities: string[]
   body: string
   paragraphs: Paragraph[]
   summary: string | null
@@ -92,6 +95,13 @@ export type Overview = {
   jobs: { kind: string; status: string; n: number }[]
   failures: { kind: string; target: string; error: string; updated_at: number }[]
   embedded: { done: number; total: number }
+}
+
+export type TopicCount = { tag: string; n: number }
+
+export type WatchStats = {
+  views: { at: string; source: string }[]
+  sources: Record<string, string>
 }
 
 export type SummaryTask = {

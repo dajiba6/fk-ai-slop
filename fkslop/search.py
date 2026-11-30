@@ -165,10 +165,13 @@ def _keyword(conn, query, clauses, params, k):
 
 def list_items(author=None, source=None, platform=None, title=None, date_from=None, date_to=None,
                limit=20, offset=0, only_ids=None, exclude_ids=None, include_removed=True, kind=None,
-               source_ids=None):
+               source_ids=None, shuffle=None, topic=None):
     conn = db.connect()
     _with_source_names(conn)
     clauses, params = _item_filters(author, source, platform, title, date_from, date_to)
+    if topic:
+        clauses.append("i.id IN (SELECT item_id FROM item_tags WHERE kind='topic' AND tag=?)")
+        params.append(topic)
     if source_ids:
         clauses.append(f"i.source_id IN ({','.join('?' * len(source_ids))})")
         params += list(source_ids)
@@ -187,7 +190,11 @@ def list_items(author=None, source=None, platform=None, title=None, date_from=No
             clauses.append(f"i.source_id NOT IN ({','.join('?' * len(removed))})")
             params += removed
     where = " AND ".join(clauses) if clauses else "1"
-    rows = conn.execute(f"SELECT i.* FROM items i WHERE {where} ORDER BY i.published_ts DESC LIMIT ? OFFSET ?",
+    order = "i.published_ts DESC"
+    if shuffle:
+        order = "shuffle_key(i.id, ?), i.id"
+        params.append(shuffle)
+    rows = conn.execute(f"SELECT i.* FROM items i WHERE {where} ORDER BY {order} LIMIT ? OFFSET ?",
                         params + [int(limit), int(offset)]).fetchall()
     return [dict(row) for row in rows]
 

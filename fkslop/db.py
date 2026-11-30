@@ -1,4 +1,5 @@
 """Derived SQLite index: item metadata, chunks, FTS5, sqlite-vec vectors and the job queue."""
+import hashlib
 import re
 import sqlite3
 import threading
@@ -19,6 +20,8 @@ CREATE TABLE IF NOT EXISTS items (
 );
 CREATE INDEX IF NOT EXISTS items_published ON items(published_ts DESC);
 CREATE INDEX IF NOT EXISTS items_source ON items(source_id, published_ts DESC);
+CREATE TABLE IF NOT EXISTS item_tags (item_id TEXT, kind TEXT, tag TEXT, PRIMARY KEY (item_id, kind, tag));
+CREATE INDEX IF NOT EXISTS item_tags_tag ON item_tags(kind, tag);
 CREATE TABLE IF NOT EXISTS chunks (
   id INTEGER PRIMARY KEY, item_id TEXT, seq INTEGER, start REAL, end REAL, section TEXT, text TEXT,
   embedded INTEGER DEFAULT 0
@@ -40,6 +43,12 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
 
+def shuffle_key(item_id, seed):
+    """Stable pseudo-random rank of an item for one shuffle seed, so pages of a shuffled feed never overlap."""
+    digest = hashlib.blake2b(f"{seed}:{item_id}".encode(), digest_size=8).digest()
+    return int.from_bytes(digest, "big") >> 1
+
+
 def connect():
     conn = getattr(_local, "conn", None)
     if conn is not None:
@@ -50,6 +59,7 @@ def connect():
     conn.enable_load_extension(True)
     sqlite_vec.load(conn)
     conn.enable_load_extension(False)
+    conn.create_function("shuffle_key", 2, shuffle_key, deterministic=True)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.executescript(SCHEMA)
@@ -78,6 +88,9 @@ def plain_excerpt(body, title, limit=400):
     return " ".join(lines)[:limit]
 
 
+TAG_KEYS = {"topic": "topics", "entity": "entities"}
+
+
 def upsert_item(meta, body):
     conn = connect()
     from fkslop import store
@@ -90,6 +103,27 @@ def upsert_item(meta, body):
          meta.get("transcript"), int((directory / "summary.md").is_file()),
          int((directory / "thumb.jpg").is_file()), int(bool(meta.get("backfill"))), meta.get("added_at")),
     )
+    conn.execute("DELETE FROM item_tags WHERE item_id=?", (meta["id"],))
+    conn.executemany("INSERT OR IGNORE INTO item_tags VALUES (?,?,?)",
+                     [(meta["id"], kind, tag) for kind, key in TAG_KEYS.items() for tag in meta.get(key) or []])
+
+
+def tags_for(ids):
+    """{item_id: {"topics": [...], "entities": [...]}}, in the order the model gave them."""
+    if not ids:
+        return {}
+    marks = ",".join("?" * len(ids))
+    out = {}
+    rows = connect().execute(
+        f"SELECT item_id, kind, tag FROM item_tags WHERE item_id IN ({marks}) ORDER BY rowid", list(ids))
+    for row in rows:
+        out.setdefault(row["item_id"], {"topics": [], "entities": []})[TAG_KEYS[row["kind"]]].append(row["tag"])
+    return out
+
+
+def topic_counts():
+    return [dict(row) for row in connect().execute(
+        "SELECT tag, COUNT(*) n FROM item_tags WHERE kind='topic' GROUP BY tag ORDER BY n DESC")]
 
 
 def replace_chunks(item_id, chunks):

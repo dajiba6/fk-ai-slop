@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { WatchHeatmap } from "@/components/watch-heatmap"
 import { api, type Overview, type Source } from "@/lib/api"
 import { PLATFORM_LABEL, niceDate } from "@/lib/format"
 
@@ -196,7 +197,9 @@ function Dashboard() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
+      <WatchHeatmap />
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
         <UrlForm
           label="添加来源"
           placeholder="频道 / UP 主空间 / 小红书分享链接 / 博客或 RSS 地址"
