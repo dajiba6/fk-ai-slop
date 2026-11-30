@@ -94,6 +94,7 @@ export function TagGraph({
   const svg = useRef<SVGSVGElement>(null)
   const sim = useRef<Frame & { alpha: number }>({ ...EMPTY, alpha: 0 })
   const frameId = useRef(0)
+  const settleFit = useRef(false)
   const [frame, setFrame] = useState<Frame>(EMPTY)
   const [panning, setPanning] = useState(false)
   const [size, setSize] = useState({ width: 800, height: 560 })
@@ -113,6 +114,10 @@ export function TagGraph({
       s.alpha *= 0.985
       setFrame(snapshot(s))
       frameId.current = s.alpha > MIN_ALPHA || gesture.current?.type === "drag" ? requestAnimationFrame(tick) : 0
+      if (!frameId.current && settleFit.current) {
+        settleFit.current = false
+        fit(box.current?.clientWidth ?? 800, box.current?.clientHeight ?? 560)
+      }
     }
     frameId.current = requestAnimationFrame(tick)
   }
@@ -173,6 +178,7 @@ export function TagGraph({
         sim.current.alpha *= 0.985
       }
       fit(box.current?.clientWidth ?? 800, box.current?.clientHeight ?? 560)
+      settleFit.current = true
     }
     setFrame(snapshot(sim.current))
     run()
@@ -188,6 +194,7 @@ export function TagGraph({
     if (!el) return
     const wheel = (event: WheelEvent) => {
       event.preventDefault()
+      settleFit.current = false
       const rect = el.getBoundingClientRect()
       const px = event.clientX - rect.left
       const py = event.clientY - rect.top
@@ -229,6 +236,7 @@ export function TagGraph({
     const dy = event.clientY - g.y
     if (!g.moved && dx * dx + dy * dy < 16) return
     g.moved = true
+    settleFit.current = false
     if (g.type === "pan") {
       setView({ ...g.view, x: g.view.x + dx, y: g.view.y + dy })
       return
