@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { Maximize2, Minus, Plus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -100,6 +100,7 @@ export function TagGraph({
   const [size, setSize] = useState({ width: 800, height: 560 })
   const [view, setView] = useState<View>({ k: 1, x: 400, y: 280 })
   const [hovered, setHovered] = useState<string | null>(null)
+  const haloId = `halo${useId().replace(/[^\w-]/g, "")}`
   const gesture = useRef<
     | { type: "drag"; id: string; x: number; y: number; moved: boolean }
     | { type: "pan"; x: number; y: number; view: View; moved: boolean }
@@ -289,6 +290,11 @@ export function TagGraph({
         onPointerCancel={onPointerUp}
         onPointerLeave={() => setHovered(null)}
       >
+        <defs>
+          <filter id={haloId} x="-1" y="-1" width="3" height="3">
+            <feGaussianBlur stdDeviation="3.5" />
+          </filter>
+        </defs>
         <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
           {frame.links.map(([a, b], i) => {
             const on = lit(a.id) && lit(b.id)
@@ -321,20 +327,23 @@ export function TagGraph({
                 onPointerLeave={() => !gesture.current && setHovered(null)}
               >
                 <circle r={r + 6} fill="transparent" />
+                {picked && (
+                  <circle className="glow-halo pointer-events-none" r={Math.max(r + 5, 12)} fill={COLORS[node.kind]} filter={`url(#${haloId})`} />
+                )}
                 <circle
                   r={r}
                   fill={COLORS[node.kind]}
                   fillOpacity={node.kind === "item" ? 0.75 : 1}
-                  stroke={picked ? "#1e1e1e" : "#fff"}
-                  strokeWidth={picked ? 2.5 : 1.2}
+                  stroke="#fff"
+                  strokeWidth={1.2}
                 />
                 {tag && (
                   <text
-                    y={r + 12 / Math.min(view.k, 1.4)}
+                    y={r + (picked ? 5 : 0) + 12 / Math.min(view.k, 1.4)}
                     textAnchor="middle"
                     fontSize={(node.kind === "topic" ? 12 : 10.5) / Math.min(view.k, 1.4)}
                     fontWeight={node.kind === "topic" || picked ? 600 : 400}
-                    fill={node.kind === "topic" ? "#1f3f78" : "#5b5b5b"}
+                    fill={picked ? (node.kind === "topic" ? "#1f5fcf" : "#6d28d9") : node.kind === "topic" ? "#1f3f78" : "#5b5b5b"}
                     stroke="#f5f5f5"
                     strokeWidth={3 / Math.min(view.k, 1.4)}
                     paintOrder="stroke"

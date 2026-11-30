@@ -30,6 +30,7 @@ function Chip({ label, count, on, kind, onClick }: {
       aria-pressed={on}
       className={cn(
         "inline-flex h-8 items-center gap-1 rounded-full border px-3 text-sm whitespace-nowrap hover:border-[#c8c8c8]",
+        on && "glow-chip",
         on && kind === "topic" && "border-accent-brand bg-accent-brand/10 font-semibold text-accent-brand hover:border-accent-brand",
         on && kind === "entity" && "border-violet-400 bg-violet-50 font-semibold text-violet-700 hover:border-violet-400",
       )}
