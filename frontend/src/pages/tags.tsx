@@ -108,12 +108,7 @@ export function TagsPage() {
   return (
     <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-24 sm:px-6">
       <title>标签</title>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="font-serif text-3xl font-bold">标签</h1>
-        <p className="text-sm text-muted-foreground">
-          {data.isPending ? "加载中…" : `${items.length} 条内容有标签`} · 点标签筛选（可多选），点小圆点打开视频，拖动画布平移、滚轮缩放
-        </p>
-      </div>
+      <h1 className="font-serif text-3xl font-bold">标签</h1>
 
       <div className="mt-5 flex flex-wrap gap-2">
         {topics.map((t) => (
