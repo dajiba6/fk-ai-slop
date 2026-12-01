@@ -190,6 +190,33 @@ STATE = {
     "summary_watch": ["pod-ep41longsig", "yt-nwlocalfirstq", "bili-BV1demoBeef01"],
 }
 
+TAGS = {
+    "pod-ep42longsig": (["产业与科技前沿", "AI 与工具", "文化与社会"], ["Western Union", "Bell"]),
+    "yt-nwsmallmodels": (["AI 与工具", "产业与科技前沿"], ["Llama", "Ollama"]),
+    "bili-BV1demoPot001": (["健康与运动"], []),
+    "xhs-6a00000000000000000000a1": (["学习方法", "个人成长"], []),
+    "pod-ep41longsig": (["心理与情绪", "文化与社会"], ["Elinor Ostrom", "Slack"]),
+    "yt-nwlocalfirstq": (["AI 与工具", "数码与效率"], ["Ollama", "Obsidian"]),
+    "bili-BV1demoBeef01": (["健康与运动"], []),
+    "art-demofieldno01": (["学习方法", "数码与效率"], ["Obsidian"]),
+    "yt-nwmarkdownnot": (["数码与效率", "学习方法"], ["Obsidian", "Markdown"]),
+    "xhs-6a00000000000000000000a2": (["学习方法", "个人成长"], []),
+    "bili-BV1demoMkt001": (["文化与社会"], []),
+    "yt-nwcontextswit": (["职场与管理", "心理与情绪"], ["Slack"]),
+    "pod-ep40longsig": (["文化与社会", "数码与效率"], ["RSS"]),
+    "art-demofieldno02": (["个人成长", "心理与情绪"], ["RSS", "Elinor Ostrom"]),
+    "xhs-6a00000000000000000000a3": (["数码与效率", "个人成长"], []),
+}
+
+# Viewing history, newest first: (item id, days ago, hour of day). Each item appears once, as in the real app.
+HISTORY = [
+    ("pod-ep42longsig", 0, 9), ("bili-BV1demoPot001", 0, 8), ("yt-nwsmallmodels", 1, 22), ("pod-ep41longsig", 1, 21),
+    ("art-demofieldno01", 2, 12), ("xhs-6a00000000000000000000a1", 2, 8), ("yt-nwmarkdownnot", 3, 23),
+    ("bili-BV1demoBeef01", 3, 19), ("art-demofieldno02", 4, 13), ("yt-nwcontextswit", 5, 9),
+    ("bili-BV1demoMkt001", 6, 7), ("xhs-6a00000000000000000000a2", 6, 8), ("pod-ep40longsig", 9, 20),
+    ("xhs-6a00000000000000000000a3", 12, 22),
+]
+
 THUMB_HTML = """<html><body style="margin:0">
 <div style="width:640px;height:360px;display:flex;flex-direction:column;justify-content:flex-end;box-sizing:border-box;
 padding:34px 38px;background:radial-gradient(circle at 80% 15%,{b}cc 0,transparent 55%),linear-gradient(135deg,{a},{b});
@@ -220,7 +247,10 @@ def main(target):
                       backfilled_at=iso(30))
     root.mkdir(parents=True, exist_ok=True)
     (root / "sources.yaml").write_text(yaml.safe_dump({"sources": SOURCES}, allow_unicode=True, sort_keys=False))
-    (root / "state.json").write_text(json.dumps(STATE, ensure_ascii=False))
+    day = NOW.replace(minute=17, second=0)
+    history = [{"id": iid, "at": min((day - timedelta(days=days)).replace(hour=hour), NOW - timedelta(minutes=5 * (i + 1))).isoformat()}
+               for i, (iid, days, hour) in enumerate(HISTORY)]
+    (root / "state.json").write_text(json.dumps({**STATE, "history": history}, ensure_ascii=False))
     thumbs = []
     for spec in ITEMS:
         source = next(s for s in SOURCES if s["id"] == spec["source"])
@@ -243,6 +273,8 @@ def main(target):
             meta["transcript_method"] = spec.get("method", "subtitles")
         if spec.get("subtitle"):
             meta["subtitle"] = spec["subtitle"]
+        if spec["id"] in TAGS:
+            meta["topics"], meta["entities"] = TAGS[spec["id"]]
         if meta["kind"] == "article":
             meta.update(body_status="ok", site="example.com")
         head = yaml.safe_dump(meta, allow_unicode=True, sort_keys=False)

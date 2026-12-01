@@ -44,6 +44,11 @@ def main(base, key, out):
         mobile.wait_for_timeout(2000)
         mobile.screenshot(path=out / "mobile.png")
 
+        tags = page(1440, 900, 1.5)
+        tags.goto(f"{base}/tags")
+        tags.wait_for_timeout(4000)
+        tags.screenshot(path=out / "tags.png")
+
         admin = page(1280, 900, 1.5)
         admin.goto(f"{base}/admin")
         admin.wait_for_timeout(2000)

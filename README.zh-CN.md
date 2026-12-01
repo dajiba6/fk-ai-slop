@@ -1,12 +1,21 @@
 <p align="center">
-  <img src="frontend/public/logo.png" width="88" alt="fk ai slop logo">
+  <img src="frontend/public/logo.png" width="96" alt="fk ai slop logo">
 </p>
 
 <h1 align="center">fk ai slop</h1>
 
 <p align="center">
-  只看你自己选的创作者的自托管阅读室。<br>
-  YouTube、B 站、小红书、播客和博客汇成一个安静的信息流，自带字幕转写、AI 总结和全文搜索。
+  <b>信息流里，只留你选的人。</b><br>
+  一个自托管的阅读室，只收你真正想关注的创作者。
+</p>
+
+<p align="center">
+  <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white">
+  <img alt="SQLite FTS5 + sqlite-vec" src="https://img.shields.io/badge/SQLite-FTS5%20%2B%20vec-003B57?logo=sqlite&logoColor=white">
+  <img alt="MCP server" src="https://img.shields.io/badge/MCP-ready-111111">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
 </p>
 
 <p align="center">
@@ -17,32 +26,88 @@
   <img src="docs/images/home.png" alt="首页">
 </p>
 
+> YouTube、B 站、小红书、播客和博客汇成一个安静的信息流。每个视频都变成可搜索的文字，每条内容都有 AI 总结和标签，整个存档就是你自己硬盘上的普通文件。
+
 ## 为什么做这个
 
-推荐流的目标是让你一直刷下去，推上来的东西里水货也越来越多。fk ai slop 反过来：你列出值得花时间的人，它把这些人发布的内容全部收下来，把视频和播客变成可搜索的文字，让你几秒钟就能判断一条内容值不值得花一小时去看。
+推荐流的目标是让你一直刷下去，推上来的东西里水货也越来越多。fk ai slop 反过来：
 
-没有算法，没有广告，没有互动数据。磁盘上的文件就是唯一的真实来源，平台没了，你的存档还在。
+1. **人由你来挑。** 没有算法替你决定看什么。
+2. **他们发的都收下来。** 视频和播客自动转成带时间戳的文字稿。
+3. **几秒钟做决定。** 先看总结，再决定值不值得花一小时。
 
-## 功能
+没有广告，没有互动数据。磁盘上的文件就是唯一的真实来源，平台没了，你的存档还在。
 
-- **一个信息流，多个平台**：YouTube 频道、B 站 UP 主、小红书主页、播客（任意播客 RSS）以及通过 RSS 订阅的博客和 Newsletter。
-- **所有内容都有文字稿**：优先使用平台字幕（包括 B 站 AI 字幕），没有字幕时用本地 [SenseVoice](https://github.com/FunAudioLLM/SenseVoice) 语音识别。每一句都带时间戳，点击即可跳到播放器对应位置。
-- **按需 AI 总结**：支持任何 OpenAI 兼容接口（DeepSeek、GLM、通义千问、OpenAI、本地模型……）。在首页卡片上一键开始，不用点进帖子；右侧悬浮面板实时显示进度。
-- **搜索**：SQLite FTS5 关键词搜索，可选用 Ollama 向量 + sqlite-vec 做语义搜索。
-- **阅读流程**：未看 / 稍后看 / 收藏，按创作者和月份归档，无限滚动，总结完成时有轻提示音。
-- **收藏导出 Markdown**：每条收藏都会导出为 `favorites/` 下的独立 Markdown 文件，可以直接放进 Obsidian 或任何笔记软件。
-- **MCP 服务**：让 Claude、Cursor 或任何 MCP 客户端检索和阅读你的存档。
-- **缺什么就关什么**：没有大模型、没有 GPU、没有 Ollama？对应的按钮会自动隐藏，其他功能照常使用。
+## 亮点
 
-## 截图
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>一个信息流，五个平台</h3>
+      YouTube 频道、B 站 UP 主、小红书主页、播客，以及通过 RSS 订阅的博客和 Newsletter，按时间排成一条流。想翻翻旧内容时，可以一键随机排列。
+    </td>
+    <td width="33%" valign="top">
+      <h3>所有内容都有文字稿</h3>
+      优先用平台字幕（包括 B 站 AI 字幕），没有字幕时用本地 <a href="https://github.com/FunAudioLLM/SenseVoice">SenseVoice</a> 语音识别。点任意一句，播放器就跳到那里。
+    </td>
+    <td width="33%" valign="top">
+      <h3>按需 AI 总结</h3>
+      支持任何 OpenAI 兼容接口：DeepSeek、GLM、通义千问、OpenAI 或本地模型。在首页卡片上一键开始，悬浮面板实时显示进度，完成时有一声轻提示音。
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>标签与关系图</h3>
+      总结时顺便从固定列表里选最多 3 个主题，再提取最多 5 个人物、公司或产品。标签页把它们画成一张关系图，点一点就能组合筛选。
+    </td>
+    <td valign="top">
+      <h3>搜得到，也记得住</h3>
+      SQLite FTS5 关键词搜索，可选 Ollama 向量 + sqlite-vec 语义搜索；另有浏览历史，保存最近打开的 1000 条，同样可以搜索。
+    </td>
+    <td valign="top">
+      <h3>和存档对话</h3>
+      内置 MCP 服务，让 Claude、Cursor 或任何 MCP 客户端检索和阅读你收下的一切。
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>顺手的阅读流程</h3>
+      未看 / 稍后看 / 收藏；按创作者和月份归档；边读边固定播放器；把总结分享成一张长图。
+    </td>
+    <td valign="top">
+      <h3>笔记友好</h3>
+      每条收藏都会连同标签导出为 <code>favorites/</code> 下的 Markdown 文件，可以直接放进 Obsidian 或任何笔记软件。
+    </td>
+    <td valign="top">
+      <h3>缺什么就关什么</h3>
+      没有大模型、没有 GPU、没有 Ollama？对应的按钮会自动隐藏，其他功能照常使用。
+    </td>
+  </tr>
+</table>
 
-| 带时间戳文字稿的帖子页 | AI 总结进度面板 |
+## 逛一圈
+
+### 标签：看清你的信息流到底在讲什么
+
+主题（蓝色）和人物、公司、产品（紫色）通过提到它们的内容连在一起。点节点或标签就能筛选，可以选「同时满足」或「满足任一」，只关心主题时也能隐藏人物类标签。
+
+<img src="docs/images/tags.png" alt="标签页与标签关系图">
+
+### 读、扫、跳
+
+帖子页把播放器、AI 总结和带时间戳的文字稿放在同一页。总结里的每个小标题都能直接跳到视频对应位置。
+
+| 带总结和时间戳的帖子页 | AI 总结进度面板 |
 | --- | --- |
 | <img src="docs/images/post.png" alt="帖子页"> | <img src="docs/images/summary-dock.png" alt="总结面板"> |
 
+### 来源管理与刷视频热力图
+
+管理页用热力图展示你一年来看了多少内容，也在这里添加来源、投递单条链接，以及设置每个来源从哪天开始收。
+
 | 来源管理（管理员） | 手机端 |
 | --- | --- |
-| <img src="docs/images/admin.png" alt="来源页"> | <img src="docs/images/mobile.png" width="300" alt="手机端"> |
+| <img src="docs/images/admin.png" alt="带热力图的来源页"> | <img src="docs/images/mobile.png" width="300" alt="手机端"> |
 
 <details>
 <summary>搜索</summary>
@@ -53,15 +118,20 @@
 
 ## 工作原理
 
-```
-来源 ──轮询──▶ 条目（文件） ──▶ 文字稿 ──▶ 总结
-                  │              │          │
-                  └───── SQLite 索引（FTS5 + sqlite-vec） ──▶ 网页 · 搜索 · MCP
+```mermaid
+flowchart LR
+    S["来源<br/>YouTube · B 站 · 小红书<br/>播客 · RSS"] -- "fk poll" --> F[("条目文件夹<br/>item.md · transcript.json<br/>summary.md · thumb.jpg")]
+    F --> T["文字稿<br/>平台字幕或 SenseVoice"]
+    T --> L["大模型总结<br/>+ 主题与实体标签"]
+    L --> F
+    F --> X[("SQLite 索引<br/>FTS5 · sqlite-vec · 标签")]
+    X --> W["网页"]
+    X --> M["MCP"]
 ```
 
 - `fk serve` 在一个进程里运行 FastAPI 网站、后台任务和 `/mcp` 接口。
 - systemd 定时器（或 cron）调用 `fk poll`，为每个来源排队拉取新内容。
-- 每个条目在数据目录下有自己的文件夹（`item.md`、`transcript.json`、`summary.md`、`thumb.jpg`）。SQLite 索引可以随时删掉，`fk rebuild` 会从文件重建。
+- 每个条目在数据目录下有自己的文件夹。SQLite 索引可以随时删掉，`fk rebuild` 会从文件重建。
 - 任务按通道（网络、语音识别、大模型、向量）分开执行，带重试和退避，一个慢的 GPU 任务不会卡住整个信息流。
 
 更多细节见 [docs/design.md](docs/design.md)。
@@ -106,14 +176,15 @@ uv run fk poll
 
 | 功能 | 配置项 | 不配置时 |
 | --- | --- | --- |
-| AI 总结 | `FK_LLM_BASE_URL`、`FK_LLM_API_KEY`、`FK_LLM_MODEL` | 隐藏总结按钮 |
+| AI 总结与标签 | `FK_LLM_BASE_URL`、`FK_LLM_API_KEY`、`FK_LLM_MODEL` | 隐藏总结按钮，不生成新标签 |
 | 语音识别 | `FK_ASR_PYTHON`、`FK_ASR_DEVICE` | 只有带字幕的视频有文字稿 |
 | 语义搜索 | `FK_OLLAMA_URL`、`FK_EMBED_MODEL` | 只用关键词搜索 |
 | 小红书 | `FK_XHS_MCP_URL`、`FK_XHS_COOKIES` | 不接受小红书链接 |
 | YouTube 会员视频 | `FK_YOUTUBE_COOKIES_BROWSER` | 只抓公开视频 |
 | 代理 | `FK_PROXY`、`FK_DIRECT_PLATFORMS` | 直连 |
 
-### 语音识别
+<details>
+<summary><b>语音识别</b></summary>
 
 语音识别跑在单独的 Python 环境里，避免把 torch 装进主程序：
 
@@ -124,13 +195,25 @@ uv pip install --python ~/.local/opt/asr-venv/bin/python funasr torch torchaudio
 
 然后设置 `FK_ASR_PYTHON=~/.local/opt/asr-venv/bin/python` 和 `FK_ASR_DEVICE=cuda:0`（或 `cpu`）。`ffmpeg` 需要在 `PATH` 里。SenseVoiceSmall 模型会在第一次使用时自动下载。播客按需转写：打开单集或请求总结时才会开始。
 
-### 小红书
+</details>
+
+<details>
+<summary><b>小红书</b></summary>
 
 小红书通过 [xiaohongshu-mcp](https://github.com/xpzouying/xiaohongshu-mcp) 读取。用 [deploy/xiaohongshu-mcp](deploy/xiaohongshu-mcp/compose.yml) 启动容器，扫码登录一次，再设置 `FK_XHS_MCP_URL` 和 `FK_XHS_COOKIES`。回填主页历史内容时会用无头浏览器滚动页面，所以还需要运行 `uv run playwright install chromium`。
 
+</details>
+
 ## MCP
 
-存档以 MCP 服务的形式提供四个工具：`search`、`list_items`、`list_sources` 和 `get_item`（可取总结、文字稿或全部）。
+存档以 MCP 服务的形式提供四个工具：
+
+| 工具 | 作用 |
+| --- | --- |
+| `search` | 语义或关键词检索，可按作者、来源、平台、标题、日期和收藏筛选 |
+| `list_items` | 按元数据列出条目，最新的在前 |
+| `list_sources` | 列出所有来源，包括已删除但内容仍可检索的来源 |
+| `get_item` | 读取一条内容的总结、文字稿（按切块分页）或全文 |
 
 通过 HTTP 连接正在运行的 `fk serve`：
 
