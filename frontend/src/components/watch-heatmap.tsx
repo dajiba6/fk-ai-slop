@@ -221,11 +221,6 @@ export function WatchHeatmap() {
           ))}
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-end gap-1 text-[10px] text-muted-foreground">
-        少
-        {LEVELS.map((cls) => <span key={cls} style={{ width: CELL - 2, height: CELL - 2 }} className={cn("rounded-[2px]", cls)} />)}
-        多
-      </div>
       {pickedDay && picked && (
         <DayPopover
           key={picked.key}
