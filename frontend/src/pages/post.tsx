@@ -244,7 +244,9 @@ export function PostPage() {
   const hasTranscript = item.kind === "video"
   const sections: PageSection[] = [
     hasPlayer && (item.audio_url ? { id: "player", label: "音频", icon: Headphones } : { id: "player", label: "视频", icon: MonitorPlay }),
-    linkOnly && { id: "original", label: "原帖", icon: ImageIcon },
+    linkOnly && (item.kind === "video"
+      ? { id: "original", label: "视频", icon: MonitorPlay }
+      : { id: "original", label: "原帖", icon: ImageIcon }),
     summary && { id: "summary", label: "AI 总结", icon: Bot },
     item.kind === "article" && { id: "body", label: "正文", icon: FileText },
     item.kind !== "article" && !linkOnly && body.trim() && { id: "body", label: "节目简介", icon: Info },
@@ -406,6 +408,26 @@ export function PostPage() {
         </div>
       )}
 
+      {linkOnly && (
+        <a
+          id="original"
+          href={item.url}
+          target="_blank"
+          rel="noopener"
+          className="relative mx-auto mb-8 block max-w-sm scroll-mt-20 overflow-hidden rounded-lg bg-[#e8e8e8]"
+        >
+          <img
+            src={`/thumb/${item.id}`}
+            alt=""
+            className="w-full"
+            onError={(event) => (event.currentTarget.style.display = "none")}
+          />
+          <span className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/70 px-4 pt-10 pb-3 text-sm font-semibold text-white">
+            <ExternalLink className="size-4" /> 在小红书打开
+          </span>
+        </a>
+      )}
+
       {summary ? (
         <section id="summary" className="prose-reading mb-10 rounded-xl bg-card-soft px-6 py-5 text-[17px]">
           <div className="mb-2 font-sans text-xs font-bold tracking-widest text-accent-brand uppercase">AI 总结</div>
@@ -421,26 +443,9 @@ export function PostPage() {
 
       {linkOnly ? (
         <section>
-          <a
-            id="original"
-            href={item.url}
-            target="_blank"
-            rel="noopener"
-            className="relative mx-auto block max-w-sm overflow-hidden rounded-lg bg-[#e8e8e8]"
-          >
-            <img
-              src={`/thumb/${item.id}`}
-              alt=""
-              className="w-full"
-              onError={(event) => (event.currentTarget.style.display = "none")}
-            />
-            <span className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/70 px-4 pt-10 pb-3 text-sm font-semibold text-white">
-              <ExternalLink className="size-4" /> 在小红书打开
-            </span>
-          </a>
-          {body.trim() && <p className="mt-6 whitespace-pre-line text-foreground/80">{body}</p>}
+          {body.trim() && <p className="whitespace-pre-line text-foreground/80">{body}</p>}
           {item.kind === "video" && (
-            <div id="transcript" className="mt-10">
+            <div id="transcript" className={body.trim() ? "mt-10" : undefined}>
               {transcript}
             </div>
           )}
