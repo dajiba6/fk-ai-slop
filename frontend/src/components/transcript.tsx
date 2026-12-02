@@ -233,7 +233,7 @@ export function TranscriptBlock({
         )}
         <div
           ref={text}
-          className={cn("prose-reading relative min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2", hasRail ? "pb-[40vh]" : "pb-4")}
+          className={cn("prose-reading relative min-w-0 flex-1 overflow-y-auto px-5 pt-2", hasRail ? "pb-[40vh]" : "pb-4")}
         >
           {paragraphs.map((p, i) => {
             const chapter = headingAt.get(i)
