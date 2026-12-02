@@ -1,6 +1,7 @@
 """What each queued job does, plus the entry points that put work on the queue."""
 import json
 import logging
+import re
 import subprocess
 import tempfile
 import threading
@@ -14,6 +15,21 @@ log = logging.getLogger("fkslop")
 
 PRIO_DEMAND, PRIO_MANUAL, PRIO_SOURCE, PRIO_NEW, PRIO_BACKFILL = 100, 80, 60, 50, 0
 RATE_LIMIT_RETRIES = 2
+# CDN signatures and flaky nodes (Xiaohongshu 424, YouTube 403) usually work a few minutes later.
+ASR_TRANSIENT_TRIES = 3
+ASR_RETRY_DELAY = 300
+_TRANSIENT_DOWNLOAD = re.compile(
+    r"HTTP Error (?:403|408|409|424|429|5\d\d)\b"
+    r"|'(?:403|408|409|424|429|5\d\d) "
+    r"|unable to download|timed out|Timeout|ConnectError|ReadError|RemoteProtocol"
+    r"|Connection reset|Connection refused|Connection aborted|Temporary failure"
+    r"|Network is unreachable|Name or service not known|EOF occurred|SSL",
+    re.I,
+)
+_PERMANENT_DOWNLOAD = re.compile(
+    r"Video unavailable|Private video|has been removed|copyright claim|Unsupported URL|No video formats",
+    re.I,
+)
 MEMBERS_NOTE = "会员专属，需要在 FK_YOUTUBE_COOKIES_BROWSER 指定的浏览器里登录有会员的 YouTube 账号后重试"
 # A small GPU may not hold SenseVoice and the resident embedding model at once: embedding waits during ASR.
 GPU_BUSY = threading.Event()
@@ -175,6 +191,17 @@ def demand(iid):
             queue_asr(iid, PRIO_DEMAND)
 
 
+def shelve(iid):
+    """Marked useless: drop its queued summary and ASR. A job already running is left to finish."""
+    db.cancel("summary", iid)
+    if db.cancel("asr", iid):
+        meta, _ = store.read_item(iid)
+        if meta and meta.get("transcript") == "asr_queued":
+            idle = "n/a" if meta.get("platform") in ("podcast", "xiaohongshu") else "none"
+            store.update_item(iid, transcript=idle)
+            indexer.refresh_row(iid)
+
+
 def request_transcript(meta):
     iid = meta["id"]
     if meta.get("transcript") == "pending":
@@ -198,6 +225,25 @@ def request_summary(iid):
     if meta and meta.get("kind") == "video" and meta.get("transcript") in ("pending", "none", "failed", "n/a"):
         request_transcript(meta)
     db.enqueue("summary", iid, priority=PRIO_DEMAND)
+
+
+def resume_failed_summary(iid):
+    """A transcript just arrived. Give a summary that already failed without one another turn."""
+    if iid in set(store.load_state().get("useless") or []):
+        return
+    row = db.connect().execute(
+        "SELECT status FROM jobs WHERE kind='summary' AND target=? ORDER BY id DESC LIMIT 1", (iid,)
+    ).fetchone()
+    if row and row["status"] == "failed":
+        db.enqueue("summary", iid, priority=PRIO_DEMAND)
+
+
+def _transient_download(exc):
+    """A download the CDN refused or a dropped connection, not a video that is gone."""
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return False
+    text = f"{type(exc).__name__}: {exc}"
+    return _TRANSIENT_DOWNLOAD.search(text) is not None and _PERMANENT_DOWNLOAD.search(text) is None
 
 
 # ---------- item creation ----------
@@ -423,15 +469,24 @@ def handle_asr(job):
             if result.returncode != 0 or not out.is_file():
                 raise RuntimeError(result.stderr.strip()[-500:])
             cues = json.loads(out.read_text(encoding="utf-8"))
-    except Exception:
-        note = {"transcript_note": MEMBERS_NOTE} if meta.get("members_only") else {}
-        store.update_item(iid, transcript="failed", **note)
+    except Exception as exc:
+        if _transient_download(exc) and job["attempts"] < ASR_TRANSIENT_TRIES:
+            minutes = (ASR_RETRY_DELAY * job["attempts"]) // 60
+            store.update_item(iid, transcript="asr_queued",
+                              transcript_note=f"音频暂时下不来，约 {minutes} 分钟后自动重试"
+                                              f"（第 {job['attempts']}/{ASR_TRANSIENT_TRIES - 1} 次）")
+            indexer.refresh_row(iid)
+            raise Retry(ASR_RETRY_DELAY * job["attempts"], str(exc))
+        note = MEMBERS_NOTE if meta.get("members_only") else None
+        store.update_item(iid, transcript="failed", transcript_note=note)
         indexer.refresh_row(iid)
         raise
     store.write_transcript(iid, cues)
-    store.update_item(iid, transcript="ok" if cues else "none", transcript_method="asr")
+    store.update_item(iid, transcript="ok" if cues else "none", transcript_method="asr", transcript_note=None)
     indexer.index_item(iid)
     favorites.refresh(iid)
+    if cues:
+        resume_failed_summary(iid)
 
 
 def handle_article(job):

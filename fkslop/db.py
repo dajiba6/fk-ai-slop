@@ -187,6 +187,12 @@ def enqueue(kind, target, priority=0, sort_ts=0, delay=0.0, payload=None):
     return cur.lastrowid
 
 
+def cancel(kind, target):
+    """Delete a queued (not running) job; True if there was one."""
+    return connect().execute("DELETE FROM jobs WHERE kind=? AND target=? AND status='queued'",
+                             (kind, target)).rowcount > 0
+
+
 def claim(lane, exclude_kinds_until=None):
     """Take the best ready job in a lane. exclude_kinds_until: {kind_prefix: ts} rate limits."""
     conn = connect()

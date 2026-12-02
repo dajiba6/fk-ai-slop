@@ -14,7 +14,7 @@
 
 ```text
 sources.yaml                      来源列表（网页管理页会写回）
-state.json                        已看 / 稍后看 / 收藏
+state.json                        已看 / 稍后看 / 收藏 / 没用
 items/<platform>/<native_id>/
   item.md                         YAML 头（元数据、逐字稿状态）+ 正文（文章 Markdown 或视频简介）
   transcript.json                 [{start, end, text}]，秒
@@ -59,7 +59,7 @@ fkslop/
 - `fk poll`（systemd 定时器每 6 小时）为每个来源入队一个轮询任务，由网站进程内的后台 worker 执行。
 - 起始日期：每个来源有 `since`（默认添加当年 1 月 1 日，空表示不限），早于它发布的内容不建条目、不抓封面和字幕。YouTube 回填的近似日期是上界，落在起始日期后一个月内的会查一次精确日期。在管理页改起始日期会清掉 `backfilled_at` 并重新回填，已有条目保留。
 - 首次回填只做一次（记 `backfilled_at`）；之后的轮询只看最新一页（YouTube RSS 约 15 条，B 站 30 条），不会回头补旧内容。
-- YouTube：日常轮询用频道 RSS（精确日期）；新来源回填用 `yt-dlp --flat-playlist` 列出 videos / shorts / streams，最多 1000 条，日期为近似值，抓到逐字稿时用视频元数据修正。
+- YouTube：日常轮询用频道 RSS（精确日期）；新来源回填用 `yt-dlp --flat-playlist` 列出 videos / shorts / streams，最多 1000 条，日期为近似值，抓到逐字稿时用视频元数据修正。会员专属视频只在 `FK_YOUTUBE_COOKIES_BROWSER` 的登录账号是该频道会员时才收录（会员资格页，缓存 6 小时）。查不到这份名单时仍照常收录，避免把已经付费的频道漏掉。没有配置登录时，会员专属视频一律不收。
 - B 站：空间投稿接口（WBI 签名，可选 `FK_BILIBILI_COOKIES` 登录 cookie），限速翻页，最多 1000 条。
 - 小红书：只收链接（标题、封面、简介、发布时间），不自动下载视频、不自动做逐字稿。详情页可手动“提取逐字稿”（视频笔记：yt-dlp 直连下载音频后本地语音识别）和“生成总结”（用逐字稿，没有就用简介）。链接用 App 认的 `/discovery/item/<id>?xsec_token=…&xsec_source=app_share`（`/explore/` 只会打开 App 首页），管理员打开详情页即标记已看。博主主页要登录才能看，由 Docker 容器 [xiaohongshu-mcp](https://github.com/xpzouying/xiaohongshu-mcp)（无头浏览器 + 扫码登录的 cookie，`127.0.0.1:18060`）打开主页读 `__INITIAL_STATE__`，日常轮询只拿首屏约 60 条。首次回填（含改起始日期后的重新回填）用本机 Playwright 无头 Chromium 带上容器的登录 cookie（`FK_XHS_COOKIES`）滚动主页，直到笔记早于起始日期，页面会把加载出的笔记累积在 `__INITIAL_STATE__` 里。添加来源贴博主任意一条笔记或主页的分享链接：主页请求必须带该博主的一个有效 `xsec_token`，每次轮询后换成最新笔记的 token。发布时间取笔记 ID 前 8 位十六进制（Unix 时间戳）。单条笔记的分享页不登录也能解析（手机 UA）。
 - RSS：只取 feed 自带条目；正文优先用 feed 全文，否则 trafilatura 抓网页转 Markdown。
@@ -67,7 +67,7 @@ fkslop/
 - 逐字稿：yt-dlp 只下载字幕轨道，每个平台约 30 秒一条，从新到旧。YouTube 按 `FK_YOUTUBE_SUB_LANGS` 请求中文和英文，但优先口播的中文（人工字幕，或没有 `tlang` 的自动字幕 / `-orig`），跳过 YouTube 从别的语言译出来的轨道，没有中文原字幕再退回英文原字幕；自动字幕去掉滚动重复。B 站按 `FK_BILIBILI_SUB_LANGS` 的顺序挑选。
   - 429：延后重试 2 次，仍失败按“无字幕”处理。
   - 无字幕：新视频自动排 ASR；回填视频标记 `none`，打开条目或点“转写”才排 ASR。
-  - ASR（可选，`FK_ASR_PYTHON`）：下载音频，SenseVoiceSmall 在独立 venv 里按 30 秒分段转写（默认 `cuda:0`、batch 2，串行），失败时若配置了 `FK_ASR_CPU_PYTHON` 回退 CPU。
+  - ASR（可选，`FK_ASR_PYTHON`）：下载音频，SenseVoiceSmall 在独立 venv 里按 30 秒分段转写（默认 `cuda:0`、batch 2，串行），失败时若配置了 `FK_ASR_CPU_PYTHON` 回退 CPU。下载遇到 403、424、429、5xx、超时或连接中断时，先等 5 分钟、再等 10 分钟自动重试；这两次里逐字稿保持排队，已经在等的总结不会因此失败，仍失败才标 `failed`。转写成功后，如果这条内容的总结之前失败过（且没有被标成没用），会自动重新排队。
 
 ## 索引与检索
 
@@ -88,7 +88,7 @@ fkslop/
 - 分享弹窗：截图（封面、标题、总结要点和全文二维码，浏览器内生成 PNG）；链接（复制标题、副标题和链接，`/p/<id>` 服务端注入 `<title>` 和 og 标签）；PDF（`/api/items/<id>/pdf` 用无头 Chromium 打印 `/p/<id>/print`，含总结、正文和逐字稿，缓存在 `cache/pdf/`，条目或前端更新后重新生成）。链接和二维码用 `FK_PUBLIC_URL`，未设置时用当前访问地址。
 - 微信分享卡片（可选，`FK_WX_APPID` / `FK_WX_SECRET`）：在微信内打开时加载 JS-SDK，`/api/wechat/sign` 用缓存的 jsapi_ticket 签名，从“…”转发显示标题、副标题和封面。需要有分享接口权限的认证公众号、已备案并设为 JS 接口安全域名的公网域名，以及把本机出口 IP 加进白名单（微信接口直连，不走代理）。URL 带 `?wxdebug=1` 会弹出 JS-SDK 调试信息。
 
-权限：公开只读。浏览、归档、搜索不需要登录；其余都要先在“来源”页输入 `ADMIN_KEY`（存 HttpOnly cookie，30 天）：来源管理、手动投递、已看 / 稍后看（访客看不到这两份记录）、语音转写、生成总结。打开条目页自动抓字幕 / 排队转写也只在登录时触发，避免访客占用 GPU。
+权限：公开只读。浏览、归档、搜索不需要登录；其余都要先在“来源”页输入 `ADMIN_KEY`（存 HttpOnly cookie，30 天）：来源管理、手动投递、已看 / 稍后看 / 收藏 / 没用（访客看不到这些记录）、语音转写、生成总结。“没用”和收藏互斥，标记时取消稍后看和这条还在排队的总结、转写；首页“全部 / 未看”、来源页、搜索和 MCP 都不再出现，只在首页“没用”标签里列出；归档页照常列出。管理页来源表按来源统计没用条数。打开条目页自动抓字幕 / 排队转写也只在登录时触发，避免访客占用 GPU。
 
 公网访问：把反向代理或隧道（如 Cloudflare Tunnel）指向 `127.0.0.1:8090` 即可。
 

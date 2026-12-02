@@ -68,6 +68,7 @@ export type ItemDetail = {
   read: boolean
   later: boolean
   favorite: boolean
+  useless: boolean
 }
 
 export type ItemStatus = {
@@ -92,7 +93,7 @@ export type Hit = {
 }
 
 export type Overview = {
-  sources: (Source & { items: number; transcripts: number; since: string | null })[]
+  sources: (Source & { items: number; transcripts: number; useless: number; since: string | null })[]
   jobs: { kind: string; status: string; n: number }[]
   failures: { kind: string; target: string; error: string; updated_at: number }[]
   embedded: { done: number; total: number }

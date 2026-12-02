@@ -5,6 +5,7 @@ import hmac
 import html
 import logging
 import re
+from collections import Counter
 from datetime import date
 
 from fastapi import FastAPI, HTTPException, Request
@@ -83,15 +84,15 @@ def public_source(source):
 
 
 def reading_state(request):
-    """Read / watch-later / favorite lists are private: visitors who are not logged in see none."""
+    """Read / watch-later / favorite / useless lists are private: visitors who are not logged in see none."""
     if not is_admin(request):
-        return set(), set(), set()
+        return set(), set(), set(), set()
     state = store.load_state()
-    return set(state.get("read") or []), set(state.get("later") or []), set(state.get("favorite") or [])
+    return tuple(set(state.get(flag) or []) for flag in ("read", "later", "favorite", "useless"))
 
 
 def feed_items(rows, request):
-    read, later, favorite = reading_state(request)
+    read, later, favorite, _ = reading_state(request)
     sources = {s["id"]: s for s in store.load_sources()}
     tags = db.tags_for([row["id"] for row in rows])
     out = []
@@ -165,16 +166,16 @@ def wechat_sign(request: Request, url: str):
 @app.get("/api/feed")
 def feed(request: Request, tab: str = "all", source: str = "", kind: str = "", shuffle: str = "", topic: str = "",
          page_no: int = 1):
-    if tab in ("later", "unread", "favorite"):
+    if tab in ("later", "unread", "favorite", "useless"):
         require_admin(request)
-    read, later, favorite = reading_state(request)
+    read, later, favorite, useless = reading_state(request)
     source_ids = [s for s in source.split(",") if s]
     rows = retrieval.list_items(
         source_ids=source_ids, kind=kind or None, shuffle=shuffle or None, topic=topic or None,
         limit=PAGE_SIZE + 1, offset=(page_no - 1) * PAGE_SIZE,
         include_removed=bool(source_ids),
-        only_ids={"later": later, "favorite": favorite}.get(tab),
-        exclude_ids=read if tab == "unread" else None)
+        only_ids={"later": later, "favorite": favorite, "useless": useless}.get(tab),
+        exclude_ids=(read | useless if tab == "unread" else useless) if tab in ("all", "unread") else None)
     return page(rows, request)
 
 
@@ -273,7 +274,8 @@ def item_detail(request: Request, iid: str):
     meta, body = store.read_item(iid)
     if meta is None:
         raise HTTPException(404, "没有这个条目")
-    if is_admin(request):
+    read, later, favorite, useless = reading_state(request)
+    if is_admin(request) and iid not in useless:
         pipeline.demand(iid)
         meta, body = store.read_item(iid)
     summary = store.read_summary(iid)
@@ -283,7 +285,6 @@ def item_detail(request: Request, iid: str):
     subtitle = (meta.get("subtitle") or "").strip()
     if summary and subtitle and summary.startswith(subtitle):
         summary = summary[len(subtitle):].strip()
-    read, later, favorite = reading_state(request)
     source = store.get_source(meta.get("source_id") or "")
     return {
         "item": {k: meta.get(k) for k in (
@@ -300,6 +301,7 @@ def item_detail(request: Request, iid: str):
         "read": iid in read,
         "later": iid in later,
         "favorite": iid in favorite,
+        "useless": iid in useless,
     }
 
 
@@ -338,10 +340,17 @@ class Flag(BaseModel):
 @app.post("/api/items/{iid}/flags/{flag}")
 def set_flag(request: Request, iid: str, flag: str, payload: Flag):
     require_admin(request)
-    if flag not in ("read", "later", "favorite"):
+    if flag not in ("read", "later", "favorite", "useless"):
         raise HTTPException(400)
     store.set_flag(iid, flag, payload.on)
-    if flag == "favorite":
+    if flag == "favorite" and payload.on:
+        store.set_flag(iid, "useless", False)
+    if flag == "useless" and payload.on:
+        store.set_flag(iid, "favorite", False)
+        store.set_flag(iid, "later", False)
+        store.watch_summary(iid, False)
+        pipeline.shelve(iid)
+    if flag in ("favorite", "useless"):
         favorites.refresh(iid)
     return {"on": payload.on}
 
@@ -404,11 +413,11 @@ def dismiss_summary(request: Request, iid: str):
 
 
 @app.get("/api/search")
-def search(q: str, mode: str = "semantic"):
+def search(request: Request, q: str, mode: str = "semantic"):
     if not q.strip():
         return []
     try:
-        return retrieval.search(q.strip(), mode=mode, top_k=30)
+        return retrieval.search(q.strip(), mode=mode, top_k=30, exclude_ids=reading_state(request)[3])
     except Exception as exc:
         log.exception("search failed")
         raise HTTPException(502, f"搜索失败：{str(exc)[:200]}")
@@ -477,10 +486,12 @@ def admin_overview(request: Request):
     transcripts = {r["source_id"]: r["n"] for r in conn.execute(
         "SELECT source_id, COUNT(*) n FROM items WHERE transcript='ok' GROUP BY source_id")}
     embedded = conn.execute("SELECT COALESCE(SUM(embedded), 0), COUNT(*) FROM chunks").fetchone()
+    useless = Counter(row["source_id"] for row in retrieval.items_by_ids(
+        store.load_state().get("useless") or []).values())
     return {
         "sources": [{**public_source(s), "last_error": s.get("last_error"), "since": s.get("since"),
                      "items": counts.get(s["id"], 0),
-                     "transcripts": transcripts.get(s["id"], 0)}
+                     "transcripts": transcripts.get(s["id"], 0), "useless": useless.get(s["id"], 0)}
                     for s in store.load_sources()],
         "jobs": [dict(r) for r in db.job_stats()],
         "failures": [dict(r) for r in conn.execute(

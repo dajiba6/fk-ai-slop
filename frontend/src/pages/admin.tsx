@@ -244,6 +244,7 @@ function Dashboard() {
             <TableHead>平台</TableHead>
             <TableHead className="text-right">条目</TableHead>
             <TableHead className="text-right">有逐字稿</TableHead>
+            <TableHead className="text-right">没用</TableHead>
             <TableHead>起始日期</TableHead>
             <TableHead>上次抓取</TableHead>
             <TableHead />
@@ -264,6 +265,13 @@ function Dashboard() {
               <TableCell>{PLATFORM_LABEL[source.platform] ?? source.platform}</TableCell>
               <TableCell className="text-right tabular-nums">{source.items}</TableCell>
               <TableCell className="text-right tabular-nums">{source.transcripts}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {source.useless ? (
+                  <Link to={`/?tab=useless&source=${source.id}`} className="hover:underline">{source.useless}</Link>
+                ) : (
+                  <span className="text-muted-foreground">0</span>
+                )}
+              </TableCell>
               <TableCell>
                 <SinceCell key={source.since ?? ""} source={source} onDone={refresh} />
               </TableCell>
@@ -275,7 +283,7 @@ function Dashboard() {
           ))}
           {data && data.sources.length === 0 && (
             <TableRow>
-              <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">还没有来源。</TableCell>
+              <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">还没有来源。</TableCell>
             </TableRow>
           )}
         </TableBody>

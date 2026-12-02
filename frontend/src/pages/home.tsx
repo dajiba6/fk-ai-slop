@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router"
-import { Check, EyeOff, LayoutGrid, ListTodo, Shuffle, Star, Users, X, type LucideIcon } from "lucide-react"
+import { Check, EyeOff, LayoutGrid, ListTodo, Shuffle, Star, ThumbsDown, Users, X, type LucideIcon } from "lucide-react"
 
 import { Avatar } from "@/components/avatar"
 import { FeedGrid, FeedSkeleton } from "@/components/feed"
@@ -149,6 +149,12 @@ export function HomePage() {
             icon: Star,
             active: tab === "favorite",
           },
+          {
+            to: href({ tab: "useless" }),
+            label: "没用",
+            icon: ThumbsDown,
+            active: tab === "useless",
+          },
         ]
       : []),
   ]
@@ -265,6 +271,8 @@ export function HomePage() {
             "都看完了。"
           ) : tab === "favorite" ? (
             "还没有收藏的内容。"
+          ) : tab === "useless" ? (
+            "还没有标记为没用的内容。"
           ) : selected.length ? (
             "选中的博主还没有内容。"
           ) : (

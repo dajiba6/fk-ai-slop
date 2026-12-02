@@ -19,6 +19,7 @@ import {
   ScrollText,
   Sparkles,
   Star,
+  ThumbsDown,
 } from "lucide-react"
 
 import { Avatar } from "@/components/avatar"
@@ -142,11 +143,17 @@ export function PostPage() {
   const refresh = () => client.invalidateQueries({ queryKey: ["item", id] })
 
   const flag = useMutation({
-    mutationFn: ({ name, on }: { name: "read" | "later" | "favorite"; on: boolean }) =>
+    mutationFn: ({ name, on }: { name: "read" | "later" | "favorite" | "useless"; on: boolean }) =>
       api.post(`/api/items/${id}/flags/${name}`, { on }),
     onSuccess: (_, { name, on }) => {
-      client.setQueryData<ItemDetail>(["item", id], (old) => (old ? { ...old, [name]: on } : old))
+      const exclusive =
+        name === "useless" && on ? { favorite: false, later: false } : name === "favorite" && on ? { useless: false } : {}
+      client.setQueryData<ItemDetail>(["item", id], (old) => (old ? { ...old, ...exclusive, [name]: on } : old))
       client.invalidateQueries({ queryKey: ["/api/feed"] })
+      if (name === "useless" && on) {
+        refresh()
+        client.invalidateQueries({ queryKey: ["summaries"] })
+      }
     },
     onError: (error) => toast.error(error.message),
   })
@@ -199,7 +206,7 @@ export function PostPage() {
     if (!admin || !loaded || !features || autoSummary.current === id) return
     autoSummary.current = id
     const status = loaded.summary_job?.status ?? ""
-    if (loaded.summary || loaded.item.kind !== "video" || features.summary === false) return
+    if (loaded.summary || loaded.useless || loaded.item.kind !== "video" || features.summary === false) return
     if (JOB_ACTIVE.includes(status) || status === "failed") return
     requestSummary()
   }, [admin, features, id, loaded, requestSummary])
@@ -226,7 +233,7 @@ export function PostPage() {
     return <p className="py-24 text-center text-muted-foreground">{detail.error.message}</p>
   }
 
-  const { item, source, topics, entities, body, paragraphs, summary, summary_job: summaryJob, read, later, favorite } =
+  const { item, source, topics, entities, body, paragraphs, summary, summary_job: summaryJob, read, later, favorite, useless } =
     detail.data
   const name = source?.name || item.author || "手动投递"
   const summarizing = JOB_ACTIVE.includes(summaryJob?.status ?? "") || action.isPending
@@ -346,6 +353,15 @@ export function PostPage() {
                 onClick={() => flag.mutate({ name: "favorite", on: !favorite })}
               >
                 <Star className={cn(favorite && "fill-current")} />
+              </button>
+              <button
+                title={useless ? "已标记没用" : "没用"}
+                aria-label={useless ? "已标记没用" : "没用"}
+                aria-pressed={useless}
+                className={cn(ICON_BUTTON, useless && ICON_BUTTON_ACTIVE)}
+                onClick={() => flag.mutate({ name: "useless", on: !useless })}
+              >
+                <ThumbsDown className={cn(useless && "fill-current")} />
               </button>
               {!summary &&
                 features?.summary !== false &&

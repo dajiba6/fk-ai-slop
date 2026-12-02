@@ -77,8 +77,9 @@ def _hit(row, score):
 
 
 def search(query=None, author=None, source=None, platform=None, title=None, date_from=None, date_to=None,
-           mode="semantic", top_k=10, per_item=2, item_ids=None):
-    """item_ids limits the search to those items (e.g. favorites); an empty collection matches nothing."""
+           mode="semantic", top_k=10, per_item=2, item_ids=None, exclude_ids=None):
+    """item_ids limits the search to those items (e.g. favorites); an empty collection matches nothing.
+    exclude_ids drops items (the ones marked useless)."""
     conn = db.connect()
     _with_source_names(conn)
     top_k = max(1, min(int(top_k), 50))
@@ -86,9 +87,13 @@ def search(query=None, author=None, source=None, platform=None, title=None, date
     if item_ids is not None:
         clauses.append(f"i.id IN ({','.join('?' * len(item_ids)) or 'NULL'})")
         params += list(item_ids)
+    if exclude_ids:
+        clauses.append(f"i.id NOT IN ({','.join('?' * len(exclude_ids))})")
+        params += list(exclude_ids)
     if not query:
         return list_items(author=author, source=source, platform=platform, title=title,
-                          date_from=date_from, date_to=date_to, limit=top_k, only_ids=item_ids)
+                          date_from=date_from, date_to=date_to, limit=top_k, only_ids=item_ids,
+                          exclude_ids=exclude_ids)
     rows = None
     if mode != "keyword" and config.EMBED_MODEL:
         # A narrow id filter is applied after the nearest-neighbour search, so search wider.

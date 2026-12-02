@@ -1,5 +1,7 @@
 """YouTube channels: RSS for polling, yt-dlp channel tabs for backfill and members-only uploads."""
+import hashlib
 import json
+import logging
 import re
 import time
 from datetime import datetime, timezone
@@ -10,6 +12,7 @@ import httpx
 from fkslop import config
 from fkslop.platforms.net import http_client, iso_from_ts, ytdlp
 
+log = logging.getLogger("fkslop")
 PLATFORM = "youtube"
 
 
@@ -34,9 +37,13 @@ def resolve(url):
 
 
 def poll(source, backfill):
+    member = _keeps_members(source)
     if backfill:
-        return channel_backfill(source["channel_id"], config.POLL_BACKFILL)
-    return channel_recent(source["channel_id"])
+        entries = channel_backfill(source["channel_id"], config.POLL_BACKFILL)
+        if not member:
+            entries = [entry for entry in entries if not entry.get("members_only")]
+        return entries
+    return channel_recent(source["channel_id"], members=member)
 
 
 def thumbnail(vid):
@@ -104,7 +111,166 @@ def channel_backfill(channel_id, limit):
     return entries[:limit]
 
 
-def channel_recent(channel_id):
+_ACTIVE = {"会员服务", "Memberships"}
+_TITLE = "CARD_ITEM_TEXT_STYLE_TITLE_2"
+_HEADING = "CARD_ITEM_TEXT_STYLE_DISPLAY_1"
+_CHANNEL_ID = re.compile(r"UC[\w-]{22}")
+_MEMBER_TTL = 6 * 3600
+
+
+def member_labels(data):
+    """Channel names and ids from the active section of the memberships page.
+
+    None when that section is missing, so a layout change does not look like "no memberships"."""
+    active = False
+    saw_active = False
+    labels = set()
+    for card in _cards(data):
+        pairs = _labeled_texts(card)
+        heading = next((text for style, text in pairs if style == _HEADING), None)
+        if heading:
+            active = heading in _ACTIVE
+            saw_active = saw_active or active
+            continue
+        if not active:
+            continue
+        title = next((text for style, text in pairs if style == _TITLE), None)
+        if title:
+            labels.add(title)
+        labels.update(_CHANNEL_ID.findall(json.dumps(card, ensure_ascii=False)))
+    if not saw_active:
+        return None
+    return labels
+
+
+def member_channels():
+    """Names and channel ids the logged-in account is a member of.
+
+    None when the lookup fails. An account with no memberships returns an empty set,
+    and so does a server that has no YouTube login configured."""
+    if not config.YOUTUBE_COOKIES_BROWSER:
+        return set()
+    cached = _read_member_cache()
+    if cached is not None:
+        return cached
+    try:
+        labels = _fetch_member_channels()
+    except Exception:
+        log.warning("youtube membership lookup failed", exc_info=True)
+        return None
+    if labels is None:
+        log.warning("youtube membership page had no active membership section")
+        return None
+    _write_member_cache(labels)
+    return labels
+
+
+def _keeps_members(source):
+    labels = member_channels()
+    if labels is None:
+        return True
+    return source.get("channel_id") in labels or source.get("name") in labels
+
+
+def _cards(node):
+    found = []
+
+    def walk(value):
+        if isinstance(value, dict):
+            renderer = value.get("cardItemRenderer")
+            if isinstance(renderer, dict):
+                found.append(renderer)
+            for key, child in value.items():
+                if key != "cardItemRenderer":
+                    walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+
+    walk(node)
+    return found
+
+
+def _labeled_texts(node):
+    found = []
+    if isinstance(node, dict):
+        renderer = node.get("cardItemTextRenderer")
+        if isinstance(renderer, dict):
+            text = renderer.get("text") or {}
+            if isinstance(text, dict):
+                runs = "".join(run.get("text", "") for run in text.get("runs") or [])
+                text = runs or text.get("simpleText") or ""
+            if isinstance(text, str) and text.strip():
+                found.append((renderer.get("style") or "", text.strip()))
+        for child in node.values():
+            found.extend(_labeled_texts(child))
+    elif isinstance(node, list):
+        for child in node:
+            found.extend(_labeled_texts(child))
+    return found
+
+
+def _member_cache_path():
+    return config.DATA_DIR / "cache" / "youtube-memberships.json"
+
+
+def _read_member_cache():
+    path = _member_cache_path()
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if time.time() - data.get("fetched_at", 0) > _MEMBER_TTL:
+        return None
+    return set(data.get("labels") or [])
+
+
+def _write_member_cache(labels):
+    path = _member_cache_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"fetched_at": time.time(), "labels": sorted(labels)}
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+
+def _fetch_member_channels():
+    from yt_dlp.cookies import extract_cookies_from_browser
+
+    browser, _, profile = config.YOUTUBE_COOKIES_BROWSER.partition(":")
+    jar = extract_cookies_from_browser(browser, profile or None)
+    cookies = {cookie.name: cookie.value for cookie in jar if "youtube" in (cookie.domain or "")}
+    if "SAPISID" not in cookies:
+        raise RuntimeError("登录 cookie 里没有 SAPISID")
+    with http_client(PLATFORM) as client:
+        page = client.get("https://www.youtube.com/paid_memberships", cookies=cookies)
+        page.raise_for_status()
+        html = page.text
+        api_key = re.search(r'"INNERTUBE_API_KEY":"([^"]+)"', html)
+        version = re.search(r'"INNERTUBE_CLIENT_VERSION":"([^"]+)"', html)
+        if not api_key or not version:
+            raise RuntimeError("会员页面没有接口参数")
+        stamp = str(int(time.time()))
+        digest = hashlib.sha1(f"{stamp} {cookies['SAPISID']} https://www.youtube.com".encode()).hexdigest()
+        response = client.post(
+            "https://www.youtube.com/youtubei/v1/browse",
+            params={"key": api_key.group(1)},
+            headers={
+                "Authorization": f"SAPISIDHASH {stamp}_{digest}",
+                "X-Origin": "https://www.youtube.com",
+                "Origin": "https://www.youtube.com",
+            },
+            cookies=cookies,
+            json={
+                "context": {"client": {"clientName": "WEB", "clientVersion": version.group(1), "hl": "zh-CN"}},
+                "browseId": "FEmemberships_and_purchases",
+            },
+        )
+        response.raise_for_status()
+    return member_labels(response.json())
+
+
+def channel_recent(channel_id, members=True):
     with http_client(PLATFORM) as client:
         response = client.get(f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}")
         response.raise_for_status()
@@ -123,7 +289,9 @@ def channel_recent(channel_id):
             "format": "short" if "/shorts/" in link else "video",
             "description": (entry.get("media_description") or entry.get("summary") or "").strip(),
         })
-    # The RSS feed leaves out members-only uploads.
+    # The RSS feed leaves out members-only uploads. Only look for them on channels this account belongs to.
+    if not members:
+        return out
     seen = {e["native_id"] for e in out}
     for tab in ("videos", "streams"):
         out += [e for e in channel_tab(channel_id, tab, 30) if e["members_only"] and e["native_id"] not in seen]
