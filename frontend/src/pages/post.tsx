@@ -15,7 +15,8 @@ import { api, type ItemDetail, type ItemStatus } from "@/lib/api"
 import { useAdmin, useSite } from "@/lib/hooks"
 import { PLATFORM_LABEL, TRANSCRIPT_LABEL, clock, niceDate } from "@/lib/format"
 import { playDone, unlockSound } from "@/lib/sound"
-import { cn } from "@/lib/utils"
+import { useWechatShare } from "@/lib/wechat"
+import { ICON_BUTTON, ICON_BUTTON_ACTIVE, cn } from "@/lib/utils"
 
 const WORKING = ["pending", "asr_queued", "asr_running"]
 
@@ -112,6 +113,18 @@ export function PostPage() {
     const match = location.hash.match(/^#t=(\d+)/)
     return match ? Number(match[1]) : undefined
   })
+
+  const shared = detail.data?.item
+  useWechatShare(
+    shared
+      ? {
+          title: shared.title,
+          desc: shared.subtitle,
+          path: `/p/${id}`,
+          image: shared.has_thumb ? `/thumb/${id}` : undefined,
+        }
+      : null,
+  )
 
   const refresh = () => client.invalidateQueries({ queryKey: ["item", id] })
 
@@ -294,54 +307,55 @@ export function PostPage() {
             ))}
           </div>
         )}
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-4 -ml-2.5 flex flex-wrap gap-1">
           {admin && (
             <>
-              <Button
-                size="sm"
-                variant={read ? "default" : "outline"}
-                className="rounded-full"
+              <button
+                title={read ? "已看" : "标记已看"}
+                aria-label={read ? "已看" : "标记已看"}
+                aria-pressed={read}
+                className={cn(ICON_BUTTON, read && ICON_BUTTON_ACTIVE)}
                 onClick={() => flag.mutate({ name: "read", on: !read })}
               >
-                <Check /> {read ? "已看" : "标记已看"}
-              </Button>
-              <Button
-                size="sm"
-                variant={later ? "default" : "outline"}
-                className="rounded-full"
+                <Check />
+              </button>
+              <button
+                title={later ? "已加入稍后看" : "稍后看"}
+                aria-label={later ? "已加入稍后看" : "稍后看"}
+                aria-pressed={later}
+                className={cn(ICON_BUTTON, later && ICON_BUTTON_ACTIVE)}
                 onClick={() => flag.mutate({ name: "later", on: !later })}
               >
-                <ListTodo /> {later ? "已加入稍后看" : "稍后看"}
-              </Button>
-              <Button
-                size="sm"
-                variant={favorite ? "default" : "outline"}
-                className="rounded-full"
+                <ListTodo />
+              </button>
+              <button
+                title={favorite ? "已收藏" : "收藏"}
+                aria-label={favorite ? "已收藏" : "收藏"}
+                aria-pressed={favorite}
+                className={cn(ICON_BUTTON, favorite && ICON_BUTTON_ACTIVE)}
                 onClick={() => flag.mutate({ name: "favorite", on: !favorite })}
               >
-                <Star className={cn(favorite && "fill-current")} /> {favorite ? "已收藏" : "收藏"}
-              </Button>
+                <Star className={cn(favorite && "fill-current")} />
+              </button>
               {!summary &&
                 features?.summary !== false &&
                 (!linkOnly || item.kind === "video" || body.trim() || paragraphs.length > 0) && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className={cn("rounded-full", summarizing && "ai-shimmer disabled:opacity-100")}
+                  <button
+                    title={summarizing ? "正在生成总结" : "生成总结"}
+                    aria-label={summarizing ? "正在生成总结" : "生成总结"}
+                    className={cn(ICON_BUTTON, summarizing && "ai-shimmer")}
                     disabled={summarizing}
                     aria-busy={summarizing}
                     onClick={requestSummary}
                   >
-                    <Sparkles /> 生成总结
-                  </Button>
+                    <Sparkles />
+                  </button>
                 )}
             </>
           )}
-          <Button size="sm" variant="outline" className="rounded-full" asChild>
-            <a href={item.url} target="_blank" rel="noopener">
-              <ExternalLink /> 原链接
-            </a>
-          </Button>
+          <a href={item.url} target="_blank" rel="noopener" title="原链接" aria-label="原链接" className={ICON_BUTTON}>
+            <ExternalLink />
+          </a>
           <ShareButton detail={detail.data} name={name} />
         </div>
       </header>

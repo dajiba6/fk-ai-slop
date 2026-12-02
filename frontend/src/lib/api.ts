@@ -56,6 +56,7 @@ export type ItemDetail = {
     body_status?: string
     source_id: string
     audio_url?: string | null
+    has_thumb: boolean
   }
   source: Source | null
   topics: string[]

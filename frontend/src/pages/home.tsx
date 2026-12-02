@@ -5,11 +5,7 @@ import { Check, EyeOff, LayoutGrid, ListTodo, Shuffle, Star, Users, X, type Luci
 import { Avatar } from "@/components/avatar"
 import { FeedGrid, FeedSkeleton } from "@/components/feed"
 import { useAdmin, usePagedFeed, useSources } from "@/lib/hooks"
-import { cn } from "@/lib/utils"
-
-const PILL =
-  "relative inline-flex size-10 flex-none items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground [&_svg]:size-[18px]"
-const PILL_ACTIVE = "bg-foreground/[0.07] text-foreground"
+import { ICON_BUTTON as PILL, ICON_BUTTON_ACTIVE as PILL_ACTIVE, cn } from "@/lib/utils"
 
 function Pills({
   links,

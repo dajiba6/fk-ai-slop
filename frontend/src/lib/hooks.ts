@@ -41,7 +41,11 @@ export function useSummaryTasks(admin: boolean) {
   })
 }
 
-export type Site = { name: string; public_url: string; features: { summary: boolean; asr: boolean } }
+export type Site = {
+  name: string
+  public_url: string
+  features: { summary: boolean; asr: boolean; wechat: boolean }
+}
 
 export function useSite() {
   return useQuery({ queryKey: ["site"], queryFn: () => api.get<Site>("/api/site"), staleTime: Infinity })

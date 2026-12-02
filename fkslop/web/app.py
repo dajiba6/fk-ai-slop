@@ -16,7 +16,7 @@ from fkslop import chunking, config, db, favorites, pipeline, store, worker
 from fkslop import search as retrieval
 from fkslop.mcp_server import server as mcp_server
 from fkslop.summary import TOPICS
-from fkslop.web import pdf
+from fkslop.web import pdf, wechat
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -146,7 +146,20 @@ def summary_job(iid):
 @app.get("/api/site")
 def site():
     return {"name": config.SITE_NAME, "public_url": config.PUBLIC_URL,
-            "features": {"summary": config.LLM_ENABLED, "asr": config.ASR_ENABLED}}
+            "features": {"summary": config.LLM_ENABLED, "asr": config.ASR_ENABLED, "wechat": wechat.enabled()}}
+
+
+@app.get("/api/wechat/sign")
+def wechat_sign(request: Request, url: str):
+    if not wechat.enabled():
+        raise HTTPException(404, "没有配置微信公众号")
+    if not url.startswith(public_base(request) + "/"):
+        raise HTTPException(400, "只能签本站的地址")
+    try:
+        return wechat.sign(url)
+    except Exception as exc:
+        log.warning("wechat sign failed: %s", exc)
+        raise HTTPException(502, f"微信签名失败：{str(exc)[:200]}")
 
 
 @app.get("/api/feed")
@@ -276,7 +289,7 @@ def item_detail(request: Request, iid: str):
         "item": {k: meta.get(k) for k in (
             "id", "kind", "platform", "native_id", "title", "subtitle", "author", "url", "published",
             "date_approx", "duration", "transcript", "transcript_method", "transcript_note", "body_status",
-            "source_id", "audio_url")},
+            "source_id", "audio_url")} | {"has_thumb": store.thumb_path(iid).is_file()},
         "topics": meta.get("topics") or [],
         "entities": meta.get("entities") or [],
         "source": public_source(source) if source else None,

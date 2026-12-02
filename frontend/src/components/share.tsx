@@ -8,10 +8,10 @@ import { renderSVG } from "uqr"
 import { toast } from "sonner"
 import { FileText, Image as ImageIcon, Link2, Loader2, Share2, X } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
 import type { ItemDetail } from "@/lib/api"
 import { useShareUrl } from "@/lib/hooks"
 import { PLATFORM_LABEL, clock, niceDate } from "@/lib/format"
+import { ICON_BUTTON } from "@/lib/utils"
 
 const WIDTH = 750
 // Stay under browser canvas limits (Safari caps area at ~16.7M px, Chrome caps a side at 32767 px).
@@ -42,10 +42,9 @@ function metaLine(detail: ItemDetail, name: string) {
     .join(" · ")
 }
 
-/** The summary's key points (everything before its first section), or a short excerpt when there is no summary. */
+/** The full summary, or a short excerpt when there is no summary. */
 function highlights({ summary, paragraphs, body }: ItemDetail) {
-  const points = summary?.split(/^## /m)[0].trim()
-  if (points) return points
+  if (summary?.trim()) return summary.trim()
   const text = (paragraphs.map((p) => p.text).join("") || body).replace(/\s+/g, " ").trim()
   return text.length > EXCERPT ? `${text.slice(0, EXCERPT)}……` : text
 }
@@ -163,6 +162,16 @@ async function deliver(blob: Blob, title: string, ext: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+function linkText(detail: ItemDetail, name: string, url: string) {
+  const { item } = detail
+  const blocks = [
+    `【${item.title.trim()}】\n${metaLine(detail, name)}`,
+    item.subtitle?.trim(),
+    `AI 总结和逐字稿：\n${url}`,
+  ]
+  return blocks.filter(Boolean).join("\n\n")
+}
+
 async function copyText(text: string) {
   if (navigator.clipboard && window.isSecureContext) {
     await navigator.clipboard.writeText(text)
@@ -229,7 +238,7 @@ export function ShareButton({ detail, name }: { detail: ItemDetail; name: string
 
   const shareLink = async () => {
     try {
-      await copyText([item.title, item.subtitle, url].filter(Boolean).join("\n"))
+      await copyText(linkText(detail, name, url))
       toast.success("链接已复制，可以直接粘贴到微信")
       setOpen(false)
     } catch (error) {
@@ -287,9 +296,9 @@ export function ShareButton({ detail, name }: { detail: ItemDetail; name: string
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !busy && setOpen(next)}>
       <Dialog.Trigger asChild>
-        <Button size="sm" variant="outline" className="rounded-full">
-          <Share2 /> 分享
-        </Button>
+        <button title="分享" aria-label="分享" className={ICON_BUTTON}>
+          <Share2 />
+        </button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
@@ -308,7 +317,7 @@ export function ShareButton({ detail, name }: { detail: ItemDetail; name: string
           <Option
             icon={<ImageIcon />}
             title="截图"
-            hint="标题和要点生成一张图片，附全文二维码"
+            hint="标题和 AI 总结生成一张图片，附全文二维码"
             busy={busy === "image"}
             disabled={!!busy}
             onClick={shareImage}

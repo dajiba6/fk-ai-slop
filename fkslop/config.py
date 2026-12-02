@@ -60,6 +60,9 @@ PORT = int(_env("FK_PORT", "8090"))
 SITE_NAME = _env("FK_SITE_NAME", "fk ai slop")
 # Public address used in share links and QR codes; empty means whatever address the browser is on.
 PUBLIC_URL = _env("FK_PUBLIC_URL").rstrip("/")
+# Official account credentials for WeChat share cards (JS-SDK); leave empty to switch them off.
+WX_APPID = _env("FK_WX_APPID")
+WX_SECRET = _env("FK_WX_SECRET")
 POLL_BACKFILL = int(_env("FK_BACKFILL", "1000"))
 TRANSCRIPT_GAP_SECONDS = 30
 
