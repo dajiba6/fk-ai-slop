@@ -1,12 +1,28 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useLocation, useNavigate, useParams } from "react-router"
+import { Link, useParams } from "react-router"
 import Markdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { toast } from "sonner"
-import { ArrowLeft, Check, ExternalLink, ListTodo, Pin, PinOff, Sparkles, Star } from "lucide-react"
+import {
+  Bot,
+  Check,
+  ExternalLink,
+  FileText,
+  Headphones,
+  Image as ImageIcon,
+  Info,
+  ListTodo,
+  MonitorPlay,
+  Pin,
+  PinOff,
+  ScrollText,
+  Sparkles,
+  Star,
+} from "lucide-react"
 
 import { Avatar } from "@/components/avatar"
+import { PageNav, type PageSection } from "@/components/page-nav"
 import { Player, type PlayerHandle } from "@/components/player"
 import { ShareButton } from "@/components/share"
 import { TranscriptBlock } from "@/components/transcript"
@@ -21,19 +37,6 @@ import { ICON_BUTTON, ICON_BUTTON_ACTIVE, cn } from "@/lib/utils"
 
 const WORKING = ["pending", "asr_queued", "asr_running"]
 
-function BackButton() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  return (
-    <button
-      onClick={() => (location.key === "default" ? navigate("/") : navigate(-1))}
-      className="-ml-2 mb-5 inline-flex h-9 items-center gap-1 rounded-full pr-3.5 pl-2 text-sm font-medium text-muted-foreground hover:bg-black/5 hover:text-foreground"
-    >
-      <ArrowLeft className="size-4" />
-      返回
-    </button>
-  )
-}
 const JOB_ACTIVE = ["queued", "running"]
 
 function snapshot(status: ItemStatus) {
@@ -219,6 +222,17 @@ export function PostPage() {
   const linkOnly = item.platform === "xiaohongshu"
   const components = { a: seekLink(linkOnly ? null : seek) }
 
+  const hasPlayer = item.kind === "video" && !linkOnly
+  const hasTranscript = item.kind === "video"
+  const sections: PageSection[] = [
+    hasPlayer && (item.audio_url ? { id: "player", label: "音频", icon: Headphones } : { id: "player", label: "视频", icon: MonitorPlay }),
+    linkOnly && { id: "original", label: "原帖", icon: ImageIcon },
+    summary && { id: "summary", label: "AI 总结", icon: Bot },
+    item.kind === "article" && { id: "body", label: "正文", icon: FileText },
+    item.kind !== "article" && !linkOnly && body.trim() && { id: "body", label: "节目简介", icon: Info },
+    hasTranscript && { id: "transcript", label: "逐字稿", icon: ScrollText },
+  ].filter((section): section is PageSection => Boolean(section))
+
   const transcript = paragraphs.length ? (
     <TranscriptBlock
       paragraphs={paragraphs}
@@ -226,7 +240,7 @@ export function PostPage() {
       duration={item.duration}
       onSeek={linkOnly ? null : seek}
       badge={item.transcript_method === "asr" ? "本地语音识别" : undefined}
-      maxHeight={pinned && playerHeight ? `max(280px, calc(100dvh - ${playerHeight + 64 + 24}px))` : undefined}
+      maxHeight={pinned && playerHeight ? `max(280px, calc(100dvh - ${playerHeight + 64 + 24 + 64}px))` : undefined}
     />
   ) : (
     <section className="prose-reading">
@@ -254,7 +268,6 @@ export function PostPage() {
     <main className="mx-auto max-w-[728px] px-5 pt-8 pb-28">
       <title>{item.title}</title>
       <header className="mb-8">
-        <BackButton />
         <h1 className="font-serif text-[32px] leading-tight font-bold tracking-tight sm:text-[40px]">{item.title}</h1>
         {item.subtitle && <p className="mt-3 font-serif text-xl leading-snug text-foreground/70">{item.subtitle}</p>}
         <div className="mt-6 flex items-center gap-3">
@@ -348,7 +361,7 @@ export function PostPage() {
       </header>
 
       {item.kind === "video" && !linkOnly && (
-        <div ref={playerBox} className={cn("mb-8 scroll-mt-20 bg-background", pinned && "sticky top-16 z-20 pb-2")}>
+        <div ref={playerBox} id="player" className={cn("mb-8 scroll-mt-20 bg-background", pinned && "sticky top-16 z-20 pb-2")}>
           <Player
             ref={player}
             platform={item.platform}
@@ -368,7 +381,7 @@ export function PostPage() {
       )}
 
       {summary ? (
-        <section className="prose-reading mb-10 rounded-xl bg-card-soft px-6 py-5 text-[17px]">
+        <section id="summary" className="prose-reading mb-10 rounded-xl bg-card-soft px-6 py-5 text-[17px]">
           <div className="mb-2 font-sans text-xs font-bold tracking-widest text-accent-brand uppercase">AI 总结</div>
           <Markdown remarkPlugins={[remarkGfm]} components={components}>
             {summary}
@@ -383,6 +396,7 @@ export function PostPage() {
       {linkOnly ? (
         <section>
           <a
+            id="original"
             href={item.url}
             target="_blank"
             rel="noopener"
@@ -399,10 +413,14 @@ export function PostPage() {
             </span>
           </a>
           {body.trim() && <p className="mt-6 whitespace-pre-line text-foreground/80">{body}</p>}
-          {item.kind === "video" && <div className="mt-10">{transcript}</div>}
+          {item.kind === "video" && (
+            <div id="transcript" className="mt-10">
+              {transcript}
+            </div>
+          )}
         </section>
       ) : item.kind === "article" ? (
-        <section className="prose-reading">
+        <section id="body" className="prose-reading">
           {body.trim() ? (
             <Markdown remarkPlugins={[remarkGfm]} components={components}>
               {body}
@@ -416,16 +434,17 @@ export function PostPage() {
       ) : (
         <>
           {body.trim() && (
-            <section className="prose-reading mb-10">
+            <section id="body" className="prose-reading mb-10">
               <h2 className="!mt-0 font-sans">节目简介</h2>
               <Markdown remarkPlugins={[remarkGfm]} components={components}>
                 {body.replace(/\n/g, "  \n")}
               </Markdown>
             </section>
           )}
-          {transcript}
+          <div id="transcript">{transcript}</div>
         </>
       )}
+      <PageNav sections={sections} offset={76 + (pinned ? playerHeight : 0)} />
     </main>
   )
 }

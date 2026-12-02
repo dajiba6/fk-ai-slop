@@ -71,7 +71,7 @@ export function Layout() {
       <TopBar />
       <Outlet />
       <SummaryDock />
-      <Toaster position="bottom-center" />
+      <Toaster position="bottom-center" offset={{ bottom: 76 }} mobileOffset={{ bottom: 76 }} />
       <ScrollRestoration />
     </>
   )
