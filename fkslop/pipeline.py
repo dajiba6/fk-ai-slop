@@ -36,7 +36,7 @@ def add_source(url, since=None):
     kind, url = platforms.classify(url)
     module = platforms.SOURCE_KINDS.get(kind)
     if module is None:
-        raise ValueError("这是单个视频链接，请用“投递链接”；来源请填频道 / UP 主主页或 RSS 地址")
+        raise ValueError("这是单个视频链接，请用“投递链接”；来源请填频道、UP 主主页、苹果播客节目页或 RSS 地址")
     source = module.resolve(url)
     sources = store.load_sources()
     existing = next((s for s in sources if s["id"] == source["id"]), None)
@@ -142,7 +142,7 @@ def submit_url(url):
     if kind == "xhs_note":
         url = xiaohongshu.expand(url)
         kind = "xhs_user" if "/user/profile/" in url else kind
-    if kind in ("youtube_channel", "bilibili_space", "xhs_user"):
+    if kind in ("youtube_channel", "bilibili_space", "xhs_user", "apple_podcast"):
         return {"source": add_source(url)}
     if kind == "xhs_note":
         note = xiaohongshu.note(url)

@@ -202,8 +202,8 @@ function Dashboard() {
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <UrlForm
           label="添加来源"
-          placeholder="频道 / UP 主空间 / 小红书分享链接 / 博客或 RSS 地址"
-          hint="YouTube 频道、B 站 UP 主空间、小红书博主（贴他任意一条笔记或主页的分享链接）或 RSS。首次只回填起始日期之后的内容（最多 1000 条），小红书只收主页首屏的笔记链接。"
+          placeholder="频道 / UP 主空间 / 小红书分享链接 / 苹果播客节目页 / RSS 地址"
+          hint="YouTube 频道、B 站 UP 主空间、小红书博主（贴他任意一条笔记或主页的分享链接）、苹果播客节目页或 RSS。苹果登记的订阅地址打不开时，改用苹果的节目接口。首次只回填起始日期之后的内容（最多 1000 条），小红书只收主页首屏的笔记链接。"
           submit={async (url) => {
             const source = await api.post<Source>("/api/admin/sources", { url, since })
             toast.success(`已添加「${source.name}」，正在抓取`)
@@ -224,7 +224,7 @@ function Dashboard() {
         <UrlForm
           label="投递单条链接"
           placeholder="视频、小红书笔记或文章链接"
-          hint="单个视频、小红书笔记或文章。频道和主页链接会当作来源添加。"
+          hint="单个视频、小红书笔记或文章。频道、主页和苹果播客节目页会当作来源添加。"
           submit={async (url) => {
             const result = await api.post<{ item?: string; source?: Source }>("/api/admin/submit", { url })
             if (result.item) {

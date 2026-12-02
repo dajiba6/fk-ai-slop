@@ -273,7 +273,7 @@ export function HomePage() {
               <Link to="/admin" className="underline underline-offset-4">
                 来源
               </Link>
-              添加频道、UP 主或 RSS。
+              添加频道、UP 主、苹果播客或 RSS。
             </>
           )}
         </p>

@@ -1,6 +1,7 @@
 """RSS / Atom feeds and web articles. A feed whose entries carry audio enclosures is a podcast."""
 import hashlib
 import html as html_lib
+import logging
 import re
 import urllib.parse
 from datetime import datetime, timezone
@@ -8,7 +9,10 @@ from datetime import datetime, timezone
 import feedparser
 import trafilatura
 
+from fkslop.platforms import apple
 from fkslop.platforms.net import http_client
+
+log = logging.getLogger("fkslop")
 
 
 def _get_feed(url):
@@ -31,6 +35,13 @@ def _audio_url(entry):
 
 
 def resolve(url):
+    parsed = apple.parse_url(url)
+    if parsed:
+        return _resolve_apple(*parsed)
+    return _resolve_feed(url)
+
+
+def _resolve_feed(url):
     feed, response = _get_feed(url)
     if not feed.entries and not feed.feed.get("title"):
         discovered = re.search(r'<link[^>]+type="application/(?:rss|atom)\+xml"[^>]+href="([^"]+)"', response.text)
@@ -45,8 +56,42 @@ def resolve(url):
     return {"id": f"rss-{digest}", "platform": "rss", "url": url, "name": name, "site": feed.feed.get("link")}
 
 
+def _resolve_apple(collection_id, country):
+    """Prefer the feed Apple registered. When that feed is blocked, poll the lookup API instead."""
+    show, _, country = apple.fetch(collection_id, country)
+    feed_url = show.get("feedUrl")
+    source = None
+    if feed_url:
+        try:
+            source = _resolve_feed(feed_url)
+        except Exception as exc:
+            log.info("apple podcast %s feed unavailable (%s), using lookup", collection_id, exc)
+            source = None
+    if source and source["platform"] == "podcast":
+        source["apple_id"] = str(collection_id)
+        source["country"] = country
+        return source
+    return {
+        "id": f"pod-{hashlib.sha1(f'apple:{collection_id}'.encode()).hexdigest()[:10]}",
+        "platform": "podcast", "url": apple.canonical(collection_id, country),
+        "name": show.get("collectionName") or show.get("trackName") or str(collection_id),
+        "site": show.get("collectionViewUrl"), "apple_id": str(collection_id), "country": country,
+    }
+
+
 def poll(source, backfill):
-    return podcast_entries(source["url"]) if source["platform"] == "podcast" else article_entries(source["url"])
+    if source["platform"] != "podcast":
+        return article_entries(source["url"])
+    apple_id = source.get("apple_id")
+    if apple_id and apple.parse_url(source.get("url") or ""):
+        return apple.episodes(apple_id, source.get("country"))
+    try:
+        return podcast_entries(source["url"])
+    except Exception as exc:
+        if not apple_id:
+            raise
+        log.info("podcast feed %s failed (%s), using Apple lookup", source["id"], exc)
+        return apple.episodes(apple_id, source.get("country"))
 
 
 def html_text(html):
