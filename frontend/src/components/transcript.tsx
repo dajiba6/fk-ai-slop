@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from "react"
 
 import type { Paragraph } from "@/lib/api"
 import { clock } from "@/lib/format"
@@ -20,6 +20,35 @@ function chaptersFor(paragraphs: Paragraph[], summary: string | null, duration: 
   const marks: Chapter[] = []
   for (let start = 0; start < duration; start += step) marks.push({ start, title: null })
   return marks.length >= 3 ? marks : []
+}
+
+function ChapterButton({
+  chapter,
+  active,
+  className,
+  ...props
+}: ComponentProps<"button"> & { chapter: Chapter; active: boolean }) {
+  return (
+    <button
+      {...props}
+      className={cn(
+        "block rounded-lg px-2.5 py-[7px] text-left text-[13px] leading-snug text-muted-foreground hover:bg-black/[0.04] hover:text-foreground",
+        active && "bg-background font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:bg-background",
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          "block text-[11px] font-normal text-[#a3a3a3] tabular-nums",
+          active && "text-accent-brand",
+          !chapter.title && "text-[12.5px]",
+        )}
+      >
+        {clock(chapter.start)}
+      </span>
+      {chapter.title && <span className="title">{chapter.title}</span>}
+    </button>
+  )
 }
 
 /** Index of the paragraph that holds `seconds`. */
@@ -81,13 +110,24 @@ export function TranscriptBlock({
   const railItems = useRef<(HTMLButtonElement | null)[]>([])
   const chipItems = useRef<(HTMLButtonElement | null)[]>([])
   const [active, setActive] = useState(0)
+  // While a jump animates, the target stays highlighted instead of every chapter it passes.
+  const jumping = useRef<{ top: number; timer: number } | null>(null)
 
   useEffect(() => {
     const box = text.current
     if (!box || chapters.length === 0) return
     let frame = 0
+    const release = () => {
+      if (!jumping.current) return
+      clearTimeout(jumping.current.timer)
+      jumping.current = null
+    }
     const sync = () => {
       frame = 0
+      if (jumping.current) {
+        if (Math.abs(box.scrollTop - jumping.current.top) < 2) release()
+        return
+      }
       const top = box.scrollTop + 40
       let current = 0
       chapterParagraph.forEach((at, i) => {
@@ -101,9 +141,16 @@ export function TranscriptBlock({
     }
     sync()
     box.addEventListener("scroll", onScroll, { passive: true })
+    box.addEventListener("scrollend", release)
+    box.addEventListener("wheel", release, { passive: true })
+    box.addEventListener("touchstart", release, { passive: true })
     return () => {
       box.removeEventListener("scroll", onScroll)
+      box.removeEventListener("scrollend", release)
+      box.removeEventListener("wheel", release)
+      box.removeEventListener("touchstart", release)
       cancelAnimationFrame(frame)
+      release()
     }
   }, [chapters, chapterParagraph])
 
@@ -113,8 +160,14 @@ export function TranscriptBlock({
   }, [active])
 
   const jump = (i: number) => {
+    const box = text.current
     const el = blocks.current[chapterParagraph[i]]
-    if (el && text.current) text.current.scrollTo({ top: el.offsetTop - 8, behavior: "smooth" })
+    if (!box || !el) return
+    const top = Math.max(0, Math.min(el.offsetTop - 8, box.scrollHeight - box.clientHeight))
+    if (jumping.current) clearTimeout(jumping.current.timer)
+    jumping.current = { top, timer: window.setTimeout(() => (jumping.current = null), 1500) }
+    setActive(i)
+    box.scrollTo({ top, behavior: "smooth" })
   }
 
   const hasRail = chapters.length > 0
@@ -127,21 +180,18 @@ export function TranscriptBlock({
         {badge && <span className="rounded bg-black/5 px-1.5 py-px text-xs font-medium">{badge}</span>}
       </div>
       {hasRail && (
-        <div ref={chips} className="scrollbar-none relative flex gap-1.5 overflow-x-auto border-b border-black/5 px-3 py-2 sm:hidden">
+        <div ref={chips} className="scrollbar-none relative flex gap-1 overflow-x-auto border-b border-black/5 p-1.5 sm:hidden">
           {chapters.map((chapter, i) => (
-            <button
+            <ChapterButton
               key={chapter.start}
               ref={(el) => {
                 chipItems.current[i] = el
               }}
+              chapter={chapter}
+              active={i === active}
               onClick={() => jump(i)}
-              className={cn(
-                "h-[30px] max-w-[15em] flex-none truncate rounded-full bg-background px-3 text-[12.5px] text-muted-foreground",
-                i === active && "bg-foreground text-background",
-              )}
-            >
-              {chapter.title ?? clock(chapter.start)}
-            </button>
+              className={cn("flex-none [&_.title]:line-clamp-2", chapter.title ? "w-[10.5em]" : "w-auto")}
+            />
           ))}
         </div>
       )}
@@ -155,28 +205,16 @@ export function TranscriptBlock({
             )}
           >
             {chapters.map((chapter, i) => (
-              <button
+              <ChapterButton
                 key={chapter.start}
                 ref={(el) => {
                   railItems.current[i] = el
                 }}
+                chapter={chapter}
+                active={i === active}
                 onClick={() => jump(i)}
-                className={cn(
-                  "block w-full rounded-lg px-2.5 py-[7px] text-left text-[13px] leading-snug text-muted-foreground hover:bg-black/[0.04] hover:text-foreground",
-                  i === active && "bg-background font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:bg-background",
-                )}
-              >
-                <span
-                  className={cn(
-                    "block text-[11px] font-normal text-[#a3a3a3] tabular-nums",
-                    i === active && "text-accent-brand",
-                    !chapter.title && "text-[12.5px]",
-                  )}
-                >
-                  {clock(chapter.start)}
-                </span>
-                {chapter.title}
-              </button>
+                className="w-full"
+              />
             ))}
           </nav>
         )}
