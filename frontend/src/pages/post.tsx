@@ -9,6 +9,7 @@ import { ArrowLeft, Check, ExternalLink, ListTodo, Pin, PinOff, Sparkles, Star }
 import { Avatar } from "@/components/avatar"
 import { Player, type PlayerHandle } from "@/components/player"
 import { ShareButton } from "@/components/share"
+import { TranscriptBlock } from "@/components/transcript"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api, type ItemDetail, type ItemStatus } from "@/lib/api"
@@ -109,6 +110,7 @@ export function PostPage() {
   const player = useRef<PlayerHandle>(null)
   const playerBox = useRef<HTMLDivElement>(null)
   const [pinned, setPinned] = useState(false)
+  const [playerHeight, setPlayerHeight] = useState(0)
   const [initialSeek] = useState(() => {
     const match = location.hash.match(/^#t=(\d+)/)
     return match ? Number(match[1]) : undefined
@@ -125,6 +127,14 @@ export function PostPage() {
         }
       : null,
   )
+
+  useEffect(() => {
+    const box = playerBox.current
+    if (!pinned || !box) return
+    const observer = new ResizeObserver(() => setPlayerHeight(box.offsetHeight))
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [pinned])
 
   const refresh = () => client.invalidateQueries({ queryKey: ["item", id] })
 
@@ -209,41 +219,19 @@ export function PostPage() {
   const linkOnly = item.platform === "xiaohongshu"
   const components = { a: seekLink(linkOnly ? null : seek) }
 
-  const transcript = (
+  const transcript = paragraphs.length ? (
+    <TranscriptBlock
+      paragraphs={paragraphs}
+      summary={summary}
+      duration={item.duration}
+      onSeek={linkOnly ? null : seek}
+      badge={item.transcript_method === "asr" ? "本地语音识别" : undefined}
+      maxHeight={pinned && playerHeight ? `max(280px, calc(100dvh - ${playerHeight + 64 + 24}px))` : undefined}
+    />
+  ) : (
     <section className="prose-reading">
-      <h2 className="!mt-0 flex items-center gap-2 font-sans">
-        逐字稿
-        {item.transcript_method === "asr" && (
-          <span className="rounded bg-black/5 px-1.5 py-px text-xs font-medium">本地语音识别</span>
-        )}
-      </h2>
-      {paragraphs.length ? (
-        paragraphs.map((p) => (
-          <div key={p.start}>
-            {p.heading && <h3>{p.heading}</h3>}
-            <p>
-              {linkOnly ? (
-                <span className="mr-2 font-sans text-[13px] font-semibold text-muted-foreground tabular-nums">
-                  {clock(p.start)}
-                </span>
-              ) : (
-                <a
-                  href={`#t=${Math.floor(p.start)}`}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    seek(Math.floor(p.start))
-                  }}
-                  className="mr-2 font-sans text-[13px] font-semibold text-accent-brand no-underline tabular-nums"
-                >
-                  {clock(p.start)}
-                </a>
-              )}
-              {p.text}
-            </p>
-          </div>
-        ))
-      ) : (
-        <p className="font-sans text-base text-muted-foreground">
+      <h2 className="!mt-0 font-sans">逐字稿</h2>
+      <p className="font-sans text-base text-muted-foreground">
           {TRANSCRIPT_LABEL[item.transcript ?? ""] ?? item.transcript}
           {item.transcript_note && `（${item.transcript_note}）`}
           {admin && WORKING.includes(item.transcript ?? "") && "，完成后页面会自动更新。"}
@@ -258,8 +246,7 @@ export function PostPage() {
               {linkOnly ? "提取逐字稿" : "语音转写"}
             </Button>
           )}
-        </p>
-      )}
+      </p>
     </section>
   )
 
