@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router"
 import { toast } from "sonner"
-import { LogOut, RefreshCw } from "lucide-react"
+import { CircleHelp, LogOut, RefreshCw } from "lucide-react"
 
 import {
   AlertDialog,
@@ -18,6 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { WatchHeatmap } from "@/components/watch-heatmap"
 import { api, type Overview, type Source } from "@/lib/api"
@@ -56,6 +57,28 @@ function Login() {
   )
 }
 
+function TitleHint({ label, hint }: { label: string; hint: ReactNode }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <div className="font-semibold">{label}</div>
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label="说明"
+            className="inline-flex text-muted-foreground/80 hover:text-foreground"
+          >
+            <CircleHelp className="size-4" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-72 p-3 text-xs leading-relaxed text-muted-foreground">
+          {hint}
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+}
+
 function UrlForm({
   label,
   placeholder,
@@ -85,8 +108,7 @@ function UrlForm({
   }
   return (
     <form onSubmit={onSubmit} className="rounded-xl bg-card-soft p-5">
-      <div className="font-semibold">{label}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{hint}</div>
+      <TitleHint label={label} hint={hint} />
       <div className="mt-3 flex gap-2">
         <Input className="bg-background" value={url} placeholder={placeholder} onChange={(e) => setUrl(e.target.value)} />
         <Button type="submit" disabled={!url.trim() || busy}>{busy ? "处理中…" : "确定"}</Button>
