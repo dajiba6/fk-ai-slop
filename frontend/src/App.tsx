@@ -8,6 +8,7 @@ import { ArchivePage } from "@/pages/archive"
 import { HistoryPage } from "@/pages/history"
 import { HomePage } from "@/pages/home"
 import { PostPage } from "@/pages/post"
+import { PrintPage } from "@/pages/print"
 import { PublicationPage } from "@/pages/publication"
 import { SearchPage } from "@/pages/search"
 import { TagsPage } from "@/pages/tags"
@@ -17,6 +18,7 @@ const queryClient = new QueryClient({
 })
 
 const router = createBrowserRouter([
+  { path: "/p/:id/print", element: <PrintPage /> },
   {
     element: <Layout />,
     children: [

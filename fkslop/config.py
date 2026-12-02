@@ -58,6 +58,8 @@ ADMIN_KEY = _env("ADMIN_KEY")
 HOST = _env("FK_HOST", "0.0.0.0")
 PORT = int(_env("FK_PORT", "8090"))
 SITE_NAME = _env("FK_SITE_NAME", "fk ai slop")
+# Public address used in share links and QR codes; empty means whatever address the browser is on.
+PUBLIC_URL = _env("FK_PUBLIC_URL").rstrip("/")
 POLL_BACKFILL = int(_env("FK_BACKFILL", "1000"))
 TRANSCRIPT_GAP_SECONDS = 30
 

@@ -175,3 +175,7 @@
 
 .scrollbar-none { scrollbar-width: none; }
 .scrollbar-none::-webkit-scrollbar { display: none; }
+
+@media print {
+  .prose-reading h2, .prose-reading h3 { break-after: avoid; }
+}

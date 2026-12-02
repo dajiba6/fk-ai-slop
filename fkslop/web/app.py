@@ -2,11 +2,13 @@
 import contextlib
 import hashlib
 import hmac
+import html
 import logging
+import re
 from datetime import date
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
@@ -14,6 +16,7 @@ from fkslop import chunking, config, db, favorites, pipeline, store, worker
 from fkslop import search as retrieval
 from fkslop.mcp_server import server as mcp_server
 from fkslop.summary import TOPICS
+from fkslop.web import pdf
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -69,6 +72,10 @@ def is_admin(request):
 def require_admin(request):
     if not is_admin(request):
         raise HTTPException(status_code=403, detail="需要管理密钥")
+
+
+def public_base(request):
+    return config.PUBLIC_URL or str(request.base_url).rstrip("/")
 
 
 def public_source(source):
@@ -138,7 +145,8 @@ def summary_job(iid):
 
 @app.get("/api/site")
 def site():
-    return {"name": config.SITE_NAME, "features": {"summary": config.LLM_ENABLED, "asr": config.ASR_ENABLED}}
+    return {"name": config.SITE_NAME, "public_url": config.PUBLIC_URL,
+            "features": {"summary": config.LLM_ENABLED, "asr": config.ASR_ENABLED}}
 
 
 @app.get("/api/feed")
@@ -290,6 +298,24 @@ def item_status(iid: str):
     job = summary_job(iid)
     return {"transcript": meta.get("transcript"), "body_status": meta.get("body_status"),
             "summary": store.read_summary(iid) is not None, "summary_job": job["status"] if job else None}
+
+
+@app.get("/api/items/{iid}/pdf")
+def item_pdf(request: Request, iid: str):
+    meta, _ = store.read_item(iid)
+    if meta is None:
+        raise HTTPException(404, "没有这个条目")
+    index = DIST / "index.html"
+    if not index.is_file():
+        raise HTTPException(503, "前端还没构建")
+    try:
+        path = pdf.render(iid, index, public_base(request))
+    except Exception as exc:
+        log.exception("pdf failed for %s", iid)
+        raise HTTPException(502, f"生成 PDF 失败：{str(exc)[:200]}")
+    name = re.sub(r'[\\/:*?"<>|\s]+', "_", meta.get("title") or "")[:60] or iid
+    return FileResponse(path, media_type="application/pdf", filename=f"{name}.pdf",
+                        headers={"Cache-Control": "no-cache"})
 
 
 class Flag(BaseModel):
@@ -508,8 +534,32 @@ if (DIST / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
 
+def item_head(iid, request):
+    """<title> and link-preview tags for an item page, so shared links show the title, summary and cover."""
+    try:
+        meta, _ = store.read_item(iid)
+    except (KeyError, ValueError):
+        return None
+    if not meta:
+        return None
+    base = public_base(request)
+    title = html.escape(meta.get("title") or config.SITE_NAME)
+    description = html.escape(" ".join((meta.get("subtitle") or meta.get("description") or "").split())[:200])
+    tags = [f"<title>{title}</title>",
+            f'<meta name="description" content="{description}" />',
+            '<meta property="og:type" content="article" />',
+            f'<meta property="og:site_name" content="{html.escape(config.SITE_NAME)}" />',
+            f'<meta property="og:title" content="{title}" />',
+            f'<meta property="og:description" content="{description}" />',
+            f'<meta property="og:url" content="{base}/p/{html.escape(iid)}" />']
+    if store.thumb_path(iid).is_file():
+        tags += [f'<meta property="og:image" content="{base}/thumb/{html.escape(iid)}" />',
+                 '<meta name="twitter:card" content="summary_large_image" />']
+    return "\n    ".join(tags)
+
+
 @app.get("/{path:path}", include_in_schema=False)
-def spa(path: str):
+def spa(request: Request, path: str):
     if path.startswith("api/"):
         raise HTTPException(404)
     target = (DIST / path).resolve()
@@ -518,7 +568,12 @@ def spa(path: str):
     index = DIST / "index.html"
     if not index.is_file():
         return JSONResponse({"error": "前端还没构建：cd frontend && npm run build"}, status_code=503)
-    return FileResponse(index, headers={"Cache-Control": "no-cache"})
+    match = re.fullmatch(r"p/([^/]+)", path)
+    head = match and item_head(match[1], request)
+    if not head:
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+    page_html = re.sub(r"<title>.*?</title>", lambda _: head, index.read_text(encoding="utf-8"), count=1)
+    return HTMLResponse(page_html, headers={"Cache-Control": "no-cache"})
 
 
 def main():

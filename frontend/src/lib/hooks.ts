@@ -41,8 +41,14 @@ export function useSummaryTasks(admin: boolean) {
   })
 }
 
-export type Site = { name: string; features: { summary: boolean; asr: boolean } }
+export type Site = { name: string; public_url: string; features: { summary: boolean; asr: boolean } }
 
 export function useSite() {
   return useQuery({ queryKey: ["site"], queryFn: () => api.get<Site>("/api/site"), staleTime: Infinity })
+}
+
+/** Public link to an item; `base` overrides the configured public address (the PDF renderer passes it). */
+export function useShareUrl(id: string, base?: string | null) {
+  const configured = useSite().data?.public_url
+  return `${base || configured || location.origin}/p/${id}`
 }
