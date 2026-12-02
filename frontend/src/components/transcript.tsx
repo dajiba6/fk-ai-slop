@@ -51,6 +51,20 @@ function ChapterButton({
   )
 }
 
+/** "1.2 万字" / "3,400 字"; mostly-Latin transcripts count words (词) instead of characters. */
+function lengthLabel(paragraphs: Paragraph[]) {
+  let cjk = 0
+  let latin = 0
+  for (const p of paragraphs) {
+    cjk += p.text.match(/[\u3400-\u9fff\uf900-\ufaff]/g)?.length ?? 0
+    latin += p.text.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g)?.length ?? 0
+  }
+  const count = cjk + latin
+  if (!count) return null
+  const unit = latin > cjk ? "词" : "字"
+  return count >= 10000 ? `${(count / 10000).toFixed(1)} 万${unit}` : `${count.toLocaleString()} ${unit}`
+}
+
 /** Index of the paragraph that holds `seconds`. */
 function paragraphAt(paragraphs: Paragraph[], seconds: number) {
   let index = 0
@@ -78,16 +92,15 @@ export function TranscriptBlock({
   summary,
   duration,
   onSeek,
-  badge,
   maxHeight,
 }: {
   paragraphs: Paragraph[]
   summary: string | null
   duration: number | null | undefined
   onSeek: ((seconds: number) => void) | null
-  badge?: string
   maxHeight?: string
 }) {
+  const length = useMemo(() => lengthLabel(paragraphs), [paragraphs])
   const end = duration || paragraphs[paragraphs.length - 1]?.start || 0
   const chapters = useMemo(() => chaptersFor(paragraphs, summary, end), [paragraphs, summary, end])
   const chapterParagraph = useMemo(
@@ -177,7 +190,7 @@ export function TranscriptBlock({
     <section className="overflow-hidden rounded-xl bg-card-soft">
       <div className="flex items-center gap-2 border-b border-black/5 px-4 py-3">
         <h2 className="font-sans text-base font-bold">逐字稿</h2>
-        {badge && <span className="rounded bg-black/5 px-1.5 py-px text-xs font-medium">{badge}</span>}
+        {length && <span className="rounded bg-black/5 px-1.5 py-px text-xs font-medium tabular-nums">{length}</span>}
       </div>
       {hasRail && (
         <div ref={chips} className="scrollbar-none relative flex gap-1 overflow-x-auto border-b border-black/5 p-1.5 sm:hidden">

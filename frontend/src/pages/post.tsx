@@ -239,7 +239,6 @@ export function PostPage() {
       summary={summary}
       duration={item.duration}
       onSeek={linkOnly ? null : seek}
-      badge={item.transcript_method === "asr" ? "本地语音识别" : undefined}
       maxHeight={pinned && playerHeight ? `max(280px, calc(100dvh - ${playerHeight + 64 + 24 + 64}px))` : undefined}
     />
   ) : (
