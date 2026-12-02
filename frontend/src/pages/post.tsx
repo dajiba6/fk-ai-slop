@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps } from "react"
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 import Markdown from "react-markdown"
@@ -187,11 +187,22 @@ export function PostPage() {
   useEffect(() => {
     if (summaryReady || summaryFailed) client.invalidateQueries({ queryKey: ["summaries"] })
   }, [client, summaryReady, summaryFailed])
-  const requestSummary = () => {
+  const requestSummary = useCallback(() => {
     unlockSound()
     awaitingSummary.current = id
     action.mutate("summarize")
-  }
+  }, [action, id])
+
+  // Opening a video that has no summary starts one, the same way the button does.
+  const autoSummary = useRef<string | null>(null)
+  useEffect(() => {
+    if (!admin || !loaded || !features || autoSummary.current === id) return
+    autoSummary.current = id
+    const status = loaded.summary_job?.status ?? ""
+    if (loaded.summary || loaded.item.kind !== "video" || features.summary === false) return
+    if (JOB_ACTIVE.includes(status) || status === "failed") return
+    requestSummary()
+  }, [admin, features, id, loaded, requestSummary])
 
   const seek = (seconds: number) => {
     player.current?.seek(seconds)
