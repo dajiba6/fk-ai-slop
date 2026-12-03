@@ -13,6 +13,7 @@ import {
   Image as ImageIcon,
   Info,
   ListTodo,
+  Loader2,
   MonitorPlay,
   Pin,
   PinOff,
@@ -145,24 +146,30 @@ export function PostPage() {
   const flag = useMutation({
     mutationFn: ({ name, on }: { name: "read" | "later" | "favorite" | "useless"; on: boolean }) =>
       api.post(`/api/items/${id}/flags/${name}`, { on }),
-    onSuccess: (_, { name, on }) => {
+    onMutate: async ({ name, on }) => {
+      await client.cancelQueries({ queryKey: ["item", id] })
+      const previous = client.getQueryData<ItemDetail>(["item", id])
       const exclusive =
         name === "useless" && on ? { favorite: false, later: false } : name === "favorite" && on ? { useless: false } : {}
       client.setQueryData<ItemDetail>(["item", id], (old) => (old ? { ...old, ...exclusive, [name]: on } : old))
+      return { previous }
+    },
+    onSuccess: (_, { name, on }) => {
       client.invalidateQueries({ queryKey: ["/api/feed"] })
       if (name === "useless" && on) {
         refresh()
         client.invalidateQueries({ queryKey: ["summaries"] })
       }
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error, _variables, context) => {
+      if (context?.previous) client.setQueryData(["item", id], context.previous)
+      toast.error(error.message)
+    },
   })
   const action = useMutation({
     mutationFn: (name: "summarize" | "transcribe") => api.post(`/api/items/${id}/${name}`),
-    onSuccess: () => {
-      refresh()
-      client.invalidateQueries({ queryKey: ["summaries"] })
-    },
+    // Stay pending until the refetched item shows the queued job, so the button never flips back in between.
+    onSuccess: () => Promise.all([refresh(), client.invalidateQueries({ queryKey: ["summaries"] })]),
     onError: (error) => toast.error(error.message),
   })
 
@@ -276,6 +283,7 @@ export function PostPage() {
               disabled={action.isPending}
               onClick={() => action.mutate("transcribe")}
             >
+              {action.isPending && action.variables === "transcribe" && <Loader2 className="animate-spin" />}
               {linkOnly ? "提取逐字稿" : "语音转写"}
             </Button>
           )}
@@ -376,7 +384,7 @@ export function PostPage() {
                     aria-busy={summarizing}
                     onClick={requestSummary}
                   >
-                    <Sparkles />
+                    {summarizing ? <Loader2 className="animate-spin" /> : <Sparkles />}
                   </button>
                 )}
             </>
