@@ -14,7 +14,9 @@ from fkslop.platforms import feeds, media, net, xiaohongshu, youtube
 log = logging.getLogger("fkslop")
 
 PRIO_DEMAND, PRIO_MANUAL, PRIO_SOURCE, PRIO_NEW, PRIO_BACKFILL = 100, 80, 60, 50, 0
-RATE_LIMIT_RETRIES = 2
+# Subtitle rate limits wait 1, 3, then 5 minutes. The fourth failure gives up and transcribes.
+# claim() returns the attempt count from before this run, so 0 is the first failure.
+RATE_LIMIT_DELAYS = (60, 180, 300)
 # CDN signatures and flaky nodes (Xiaohongshu 424, YouTube 403) usually work a few minutes later.
 ASR_TRANSIENT_TRIES = 3
 ASR_RETRY_DELAY = 300
@@ -394,8 +396,8 @@ def handle_transcript(job):
     try:
         cues, info = media.fetch_subtitles(meta["url"], meta["platform"])
     except platforms.RateLimited as exc:
-        if job["attempts"] <= RATE_LIMIT_RETRIES:
-            raise Retry(1800 * job["attempts"], str(exc))
+        if job["attempts"] < len(RATE_LIMIT_DELAYS):
+            raise Retry(RATE_LIMIT_DELAYS[job["attempts"]], str(exc))
         no_subtitles(meta, job, "限流重试后仍失败")
         return
     except platforms.NoSubtitles:
