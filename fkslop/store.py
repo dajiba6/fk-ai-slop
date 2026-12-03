@@ -34,6 +34,12 @@ def load_sources():
         return data.get("sources") or []
 
 
+def list_sources():
+    """Active subscriptions keep their saved order; removed ones follow, still in saved order."""
+    sources = load_sources()
+    return [s for s in sources if not s.get("removed")] + [s for s in sources if s.get("removed")]
+
+
 def save_sources(sources):
     with _lock:
         _atomic_write(config.SOURCES_FILE, yaml.safe_dump({"sources": sources}, allow_unicode=True, sort_keys=False))

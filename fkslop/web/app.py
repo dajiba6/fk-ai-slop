@@ -193,7 +193,7 @@ def tagged_items(request: Request):
 
 @app.get("/api/sources")
 def sources():
-    return [public_source(s) for s in store.load_sources()]
+    return [public_source(s) for s in store.list_sources()]
 
 
 @app.get("/api/sources/{source_id}")
@@ -492,7 +492,7 @@ def admin_overview(request: Request):
         "sources": [{**public_source(s), "last_error": s.get("last_error"), "since": s.get("since"),
                      "items": counts.get(s["id"], 0),
                      "transcripts": transcripts.get(s["id"], 0), "useless": useless.get(s["id"], 0)}
-                    for s in store.load_sources()],
+                    for s in store.list_sources()],
         "jobs": [dict(r) for r in db.job_stats()],
         "failures": [dict(r) for r in conn.execute(
             "SELECT kind, target, error, updated_at FROM jobs WHERE status='failed' "

@@ -57,7 +57,7 @@ def list_items(source: str | None = None, author: str | None = None,
 def list_sources() -> list[dict]:
     """列出所有订阅来源（含已删除来源，其内容仍可检索）。"""
     return [{k: s.get(k) for k in ("id", "platform", "name", "url", "removed", "last_polled")}
-            for s in store.load_sources()]
+            for s in store.list_sources()]
 
 
 @server.tool()

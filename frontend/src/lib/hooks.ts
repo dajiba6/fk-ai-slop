@@ -26,8 +26,16 @@ export function useAdmin() {
   return me.data?.admin ?? false
 }
 
+export function activeFirst<T extends { removed?: boolean }>(sources: T[]) {
+  return [...sources.filter((s) => !s.removed), ...sources.filter((s) => s.removed)]
+}
+
 export function useSources() {
-  return useQuery({ queryKey: ["sources"], queryFn: () => api.get<Source[]>("/api/sources") })
+  return useQuery({
+    queryKey: ["sources"],
+    queryFn: () => api.get<Source[]>("/api/sources"),
+    select: activeFirst,
+  })
 }
 
 export const ACTIVE = ["queued", "transcribing", "summarizing"]

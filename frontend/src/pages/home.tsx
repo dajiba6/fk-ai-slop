@@ -159,7 +159,7 @@ export function HomePage() {
       : []),
   ]
 
-  const creators = (sources.data ?? []).filter((s) => !s.removed || selected.includes(s.id))
+  const creators = sources.data ?? []
   const setSelected = (ids: string[]) => {
     const next = new URLSearchParams(params)
     if (ids.length) next.set("source", ids.join(","))
@@ -187,7 +187,8 @@ export function HomePage() {
               aria-pressed={on}
               className={cn(
                 "inline-flex h-9 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1.5 text-sm hover:border-[#c8c8c8]",
-                on && "border-foreground bg-foreground/5 font-semibold hover:border-foreground",
+                s.removed && !on && "text-muted-foreground",
+                on && "border-foreground bg-foreground/5 font-semibold text-foreground hover:border-foreground",
               )}
             >
               <Avatar name={s.name} seed={s.id} className="size-6 text-[11px]" />

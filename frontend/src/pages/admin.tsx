@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { WatchHeatmap } from "@/components/watch-heatmap"
+import { activeFirst } from "@/lib/hooks"
 import { api, type Overview, type Source } from "@/lib/api"
 import { PLATFORM_LABEL, niceDate } from "@/lib/format"
 
@@ -166,9 +167,9 @@ function SourceActions({ source, onDone }: { source: Source; onDone: () => void 
           <AlertDialogTitle>移除「{source.name}」？</AlertDialogTitle>
           <AlertDialogDescription>停止抓取新内容。已经保存的条目、逐字稿和索引都会保留，之后可以恢复。</AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
+        <AlertDialogFooter className="flex-row justify-end">
           <AlertDialogCancel>取消</AlertDialogCancel>
-          <AlertDialogAction onClick={() => run("remove")}>移除</AlertDialogAction>
+          <AlertDialogAction variant="destructive" onClick={() => run("remove")}>移除</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -273,7 +274,7 @@ function Dashboard() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {(data?.sources ?? []).map((source) => (
+          {activeFirst(data?.sources ?? []).map((source) => (
             <TableRow key={source.id} className={source.removed ? "opacity-50" : undefined}>
               <TableCell className="max-w-64">
                 <Link to={`/s/${source.id}`} className="font-medium hover:underline">{source.name}</Link>
