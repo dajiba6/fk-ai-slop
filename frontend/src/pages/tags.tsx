@@ -16,27 +16,32 @@ function matches(item: TaggedItem, topics: string[], entities: string[], any: bo
   return any ? checks.some(Boolean) : checks.every(Boolean)
 }
 
-function Chip({ label, count, on, kind, onClick }: {
+function Chip({ label, count, on, kind, disabled, onClick }: {
   label: string
   count: number
   on: boolean
   kind: "topic" | "entity"
+  disabled?: boolean
   onClick: () => void
 }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onClick}
       aria-pressed={on}
       className={cn(
-        "inline-flex h-8 items-center gap-1 rounded-full border px-3 text-sm whitespace-nowrap hover:border-[#c8c8c8]",
-        on && "glow-chip",
-        on && kind === "topic" && "border-accent-brand bg-accent-brand/10 font-semibold text-accent-brand hover:border-accent-brand",
-        on && kind === "entity" && "border-violet-400 bg-violet-50 font-semibold text-violet-700 hover:border-violet-400",
+        "inline-flex h-8 items-center gap-1 rounded-full border px-3 text-sm whitespace-nowrap",
+        disabled
+          ? "cursor-default border-border text-muted-foreground"
+          : "hover:border-[#c8c8c8]",
+        !disabled && on && "glow-chip",
+        !disabled && on && kind === "topic" && "border-accent-brand bg-accent-brand/10 font-semibold text-accent-brand hover:border-accent-brand",
+        !disabled && on && kind === "entity" && "border-violet-400 bg-violet-50 font-semibold text-violet-700 hover:border-violet-400",
       )}
     >
       {kind === "topic" ? `#${label}` : label}
-      <span className="text-xs tabular-nums opacity-55">{count}</span>
+      <span className={cn("text-xs tabular-nums", disabled ? "opacity-80" : "opacity-55")}>{count}</span>
     </button>
   )
 }
@@ -116,11 +121,11 @@ export function TagsPage() {
             on={pickedTopics.includes(t)} onClick={() => toggle("t", t)} />
         ))}
       </div>
-      {showEntities && sharedEntities.length > 0 && (
+      {sharedEntities.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {sharedEntities.map((e) => (
             <Chip key={e} kind="entity" label={e} count={entityCounts.get(e) ?? 0}
-              on={pickedEntities.includes(e)} onClick={() => toggle("e", e)} />
+              on={pickedEntities.includes(e)} disabled={!showEntities} onClick={() => toggle("e", e)} />
           ))}
         </div>
       )}
