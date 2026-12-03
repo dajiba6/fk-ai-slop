@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link, useLocation } from "react-router"
 import { Check, ChevronDown, Loader2, Sparkles, TriangleAlert, X } from "lucide-react"
@@ -16,6 +16,39 @@ const STATUS_LABEL: Record<SummaryTask["status"], string> = {
   failed: "失败",
 }
 const STACK_LIMIT = 3
+
+function useGrowUp(box: RefObject<HTMLElement | null>, signature: string) {
+  const settled = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const next = el.scrollHeight
+    const explicit = el.style.height.endsWith("px")
+    const from = explicit ? el.offsetHeight : settled.current
+    settled.current = next
+    if (from == null || Math.abs(from - next) < 1) {
+      if (explicit) {
+        el.style.transition = ""
+        el.style.height = ""
+      }
+      return
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    el.style.transition = "none"
+    el.style.height = `${from}px`
+    void el.offsetHeight
+    el.style.transition = "height 320ms cubic-bezier(0.22, 1, 0.36, 1)"
+    el.style.height = `${next}px`
+    const onEnd = (event: TransitionEvent) => {
+      if (event.propertyName !== "height" || event.target !== el) return
+      el.style.transition = ""
+      el.style.height = ""
+      settled.current = el.scrollHeight
+    }
+    el.addEventListener("transitionend", onEnd)
+    return () => el.removeEventListener("transitionend", onEnd)
+  }, [box, signature])
+}
 
 function TaskIcon({ task, className }: { task: SummaryTask; className?: string }) {
   const active = ACTIVE.includes(task.status)
@@ -74,6 +107,7 @@ export function SummaryDock() {
 
   const tasks = useSummaryTasks(admin)
   const list = tasks.data ?? []
+  useGrowUp(box, `${open}:${list.map((task) => task.id).join(",")}`)
 
   const dismiss = useMutation({
     mutationFn: (id: string) => api.delete(`/api/summaries/${id}`),
@@ -116,12 +150,12 @@ export function SummaryDock() {
     <div
       ref={box}
       className={cn(
-        "fixed right-4 bottom-6 z-40 overflow-hidden border bg-background/75 shadow-xl backdrop-blur-md sm:right-6",
+        "fixed right-4 bottom-6 z-40 flex flex-col justify-end overflow-hidden border bg-background/75 shadow-xl backdrop-blur-md sm:right-6",
         open ? "w-[min(22rem,calc(100vw-2rem))] rounded-2xl" : "rounded-full",
       )}
     >
       {open && (
-        <div className="max-h-[60vh] overflow-y-auto p-2 pb-0 animate-in duration-200 fade-in slide-in-from-bottom-2">
+        <div className="max-h-[60vh] overflow-y-auto p-2 pb-0 animate-in fade-in duration-200">
           {list.length === 0 && <p className="px-2 py-2 text-sm text-muted-foreground">没有进行中的总结</p>}
           {[...list].reverse().map((task) => {
             const body = (
