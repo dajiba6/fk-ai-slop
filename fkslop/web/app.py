@@ -517,10 +517,13 @@ def admin_overview(request: Request):
     embedded = conn.execute("SELECT COALESCE(SUM(embedded), 0), COUNT(*) FROM chunks").fetchone()
     useless = Counter(row["source_id"] for row in retrieval.items_by_ids(
         store.load_state().get("useless") or []).values())
+    polling = {row["target"] for row in conn.execute(
+        "SELECT target FROM jobs WHERE kind='poll' AND status IN ('queued', 'running')")}
     return {
         "sources": [{**public_source(s), "last_error": s.get("last_error"), "since": s.get("since"),
                      "items": counts.get(s["id"], 0),
-                     "transcripts": transcripts.get(s["id"], 0), "useless": useless.get(s["id"], 0)}
+                     "transcripts": transcripts.get(s["id"], 0), "useless": useless.get(s["id"], 0),
+                     "polling": s["id"] in polling}
                     for s in store.list_sources()],
         "jobs": [dict(r) for r in db.job_stats()],
         "failures": recent_failures(conn),

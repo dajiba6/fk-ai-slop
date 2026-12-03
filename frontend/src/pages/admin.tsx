@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router"
 import { toast } from "sonner"
-import { CircleHelp, LogOut, RefreshCw } from "lucide-react"
+import { CircleHelp, Loader2, LogOut, RefreshCw } from "lucide-react"
 
 import {
   AlertDialog,
@@ -182,7 +182,7 @@ function Dashboard() {
   const overview = useQuery({
     queryKey: ["admin-overview"],
     queryFn: () => api.get<Overview>("/api/admin/overview"),
-    refetchInterval: 10000,
+    refetchInterval: (query) => (query.state.data?.sources.some((source) => source.polling) ? 2000 : 10000),
   })
   const refresh = () => {
     client.invalidateQueries({ queryKey: ["admin-overview"] })
@@ -286,7 +286,11 @@ function Dashboard() {
                 )}
               </TableCell>
               <TableCell>{PLATFORM_LABEL[source.platform] ?? source.platform}</TableCell>
-              <TableCell className="text-right tabular-nums">{source.items}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {source.polling ? (
+                  <Loader2 className="inline size-4 animate-spin text-muted-foreground" aria-label="正在抓取" />
+                ) : source.items}
+              </TableCell>
               <TableCell className="text-right tabular-nums">{source.transcripts}</TableCell>
               <TableCell className="text-right tabular-nums">
                 {source.useless ? (
