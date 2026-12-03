@@ -6,7 +6,7 @@ import html
 import logging
 import re
 from collections import Counter
-from datetime import date
+from datetime import date, datetime, timezone
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -477,6 +477,35 @@ def admin_logout():
     return response
 
 
+def recent_failures(conn):
+    """Latest failed jobs, named by the post title or the source, not the raw id."""
+    rows = conn.execute(
+        "SELECT kind, target, error, updated_at FROM jobs WHERE status='failed' "
+        "ORDER BY updated_at DESC LIMIT 15"
+    ).fetchall()
+    targets = [row["target"] for row in rows]
+    titles = {}
+    if targets:
+        marks = ",".join("?" * len(targets))
+        titles = {row["id"]: (row["title"] or "").strip()
+                  for row in conn.execute(f"SELECT id, title FROM items WHERE id IN ({marks})", targets)}
+    source_names = {source["id"]: source.get("name") or source["id"] for source in store.load_sources()}
+    out = []
+    for row in rows:
+        target = row["target"]
+        if target in titles:
+            name, href = titles[target] or target, f"/p/{target}"
+        elif target in source_names:
+            name, href = source_names[target], f"/s/{target}"
+        else:
+            name, href = target, None
+        stamp = row["updated_at"]
+        updated = datetime.fromtimestamp(stamp, timezone.utc).isoformat() if stamp else None
+        out.append({"kind": row["kind"], "target": target, "name": name, "href": href,
+                    "error": row["error"], "updated_at": updated})
+    return out
+
+
 @app.get("/api/admin/overview")
 def admin_overview(request: Request):
     require_admin(request)
@@ -494,9 +523,7 @@ def admin_overview(request: Request):
                      "transcripts": transcripts.get(s["id"], 0), "useless": useless.get(s["id"], 0)}
                     for s in store.list_sources()],
         "jobs": [dict(r) for r in db.job_stats()],
-        "failures": [dict(r) for r in conn.execute(
-            "SELECT kind, target, error, updated_at FROM jobs WHERE status='failed' "
-            "ORDER BY updated_at DESC LIMIT 15")],
+        "failures": recent_failures(conn),
         "embedded": {"done": embedded[0], "total": embedded[1]},
     }
 

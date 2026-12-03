@@ -23,7 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { WatchHeatmap } from "@/components/watch-heatmap"
 import { activeFirst } from "@/lib/hooks"
 import { api, type Overview, type Source } from "@/lib/api"
-import { PLATFORM_LABEL, niceDate } from "@/lib/format"
+import { PLATFORM_LABEL, niceDate, viewedAt } from "@/lib/format"
 
 const JOB_STATUSES = [
   ["queued", "排队"],
@@ -342,12 +342,17 @@ function Dashboard() {
           <h2 className="mt-12 text-lg font-bold">最近失败</h2>
           <Table className="mt-3">
             <TableBody>
-              {data.failures.map((f, i) => (
-                <TableRow key={i}>
+              {data.failures.map((f) => (
+                <TableRow key={`${f.kind}:${f.target}:${f.updated_at}`}>
                   <TableCell className="w-24">{f.kind}</TableCell>
-                  <TableCell className="w-48">
-                    <Link to={`/p/${f.target}`} className="hover:underline">{f.target}</Link>
+                  <TableCell className="max-w-56">
+                    {f.href ? (
+                      <Link to={f.href} className="block truncate hover:underline" title={f.name}>{f.name}</Link>
+                    ) : (
+                      <span className="block truncate" title={f.name}>{f.name}</span>
+                    )}
                   </TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{viewedAt(f.updated_at)}</TableCell>
                   <TableCell className="max-w-96 truncate text-xs text-muted-foreground" title={f.error}>
                     {f.error}
                   </TableCell>

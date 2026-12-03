@@ -95,7 +95,7 @@ export type Hit = {
 export type Overview = {
   sources: (Source & { items: number; transcripts: number; useless: number; since: string | null })[]
   jobs: { kind: string; status: string; n: number }[]
-  failures: { kind: string; target: string; error: string; updated_at: number }[]
+  failures: { kind: string; target: string; name: string; href: string | null; error: string; updated_at: string | null }[]
   embedded: { done: number; total: number }
 }
 
