@@ -91,6 +91,17 @@ def reading_state(request):
     return tuple(set(state.get(flag) or []) for flag in ("read", "later", "favorite", "useless"))
 
 
+def item_site(iid):
+    """Website name kept on the article. The feed index does not store it."""
+    meta, _ = store.read_item(iid)
+    return (meta or {}).get("site") or ""
+
+
+def source_label(source, row):
+    """Subscribed source, then author, then the article's site, then a manual submission."""
+    return (source or {}).get("name") or row["author"] or item_site(row["id"]) or "手动投递"
+
+
 def feed_items(rows, request):
     read, later, favorite, _ = reading_state(request)
     sources = {s["id"]: s for s in store.load_sources()}
@@ -101,7 +112,7 @@ def feed_items(rows, request):
         out.append({
             "id": row["id"], "kind": row["kind"], "platform": row["platform"], "title": row["title"],
             "author": row["author"], "source_id": row["source_id"],
-            "source_name": (source or {}).get("name") or row["author"] or "手动投递",
+            "source_name": source_label(source, row),
             "published": row["published"], "date_approx": bool(row["date_approx"]), "duration": row["duration"],
             "excerpt": row["description"], "has_thumb": bool(row["has_thumb"]),
             "has_summary": bool(row["has_summary"]), "transcript": row["transcript"],
@@ -225,7 +236,7 @@ def viewing_history(request: Request, q: str = "", page_no: int = 1):
         row = rows.get(entry["id"])
         if row is None:
             continue
-        source_name = (sources.get(row["source_id"]) or {}).get("name") or ""
+        source_name = source_label(sources.get(row["source_id"]), row)
         if needle and not _history_hit(row, source_name, needle, text_ids):
             continue
         matched.append((row, entry["at"]))
@@ -288,7 +299,7 @@ def item_detail(request: Request, iid: str):
     source = store.get_source(meta.get("source_id") or "")
     return {
         "item": {k: meta.get(k) for k in (
-            "id", "kind", "platform", "native_id", "title", "subtitle", "author", "url", "published",
+            "id", "kind", "platform", "native_id", "title", "subtitle", "author", "site", "url", "published",
             "date_approx", "duration", "transcript", "transcript_method", "transcript_note", "body_status",
             "source_id", "audio_url")} | {"has_thumb": store.thumb_path(iid).is_file()},
         "topics": meta.get("topics") or [],

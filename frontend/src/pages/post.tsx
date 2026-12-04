@@ -242,7 +242,7 @@ export function PostPage() {
 
   const { item, source, topics, entities, body, paragraphs, summary, summary_job: summaryJob, read, later, favorite, useless } =
     detail.data
-  const name = source?.name || item.author || "手动投递"
+  const name = source?.name || item.author || item.site || "手动投递"
   const summarizing = JOB_ACTIVE.includes(summaryJob?.status ?? "") || action.isPending
   const linkOnly = item.platform === "xiaohongshu"
   const components = { a: seekLink(linkOnly ? null : seek) }

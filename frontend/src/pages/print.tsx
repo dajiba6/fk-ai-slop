@@ -34,7 +34,7 @@ export function PrintPage() {
       <title>{item.title}</title>
       <ShareDocument
         detail={detail.data}
-        name={source?.name || item.author || "手动投递"}
+        name={source?.name || item.author || item.site || "手动投递"}
         url={url}
         cover={
           cover && (

@@ -46,6 +46,7 @@ export type ItemDetail = {
     title: string
     subtitle?: string
     author?: string
+    site?: string
     url: string
     published: string
     date_approx?: boolean
