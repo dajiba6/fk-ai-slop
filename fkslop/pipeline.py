@@ -323,6 +323,8 @@ def create_article(entry, source_id, body=None, priority=PRIO_NEW):
         return iid
     if body is None and len(entry.get("html") or "") > 1500:
         body, _ = feeds.article_from_html(entry["html"], entry["url"])
+    if body:
+        body = feeds.localize_images(iid, body, entry["url"])
     meta = {
         "id": iid, "platform": "article", "kind": "article", "native_id": iid.split("-", 1)[1],
         "source_id": source_id, "title": entry.get("title"), "author": entry.get("author"),
@@ -502,7 +504,8 @@ def handle_article(job):
         changes["thumbnail_url"] = article["thumbnail"]
         db.enqueue("thumb", iid, priority=job["priority"], sort_ts=job["sort_ts"])
     meta.update(changes)
-    store.write_item(meta, article["body"])
+    body = feeds.localize_images(iid, article["body"], meta["url"]) if article["body"] else ""
+    store.write_item(meta, body)
     indexer.index_item(iid)
     favorites.refresh(iid)
 

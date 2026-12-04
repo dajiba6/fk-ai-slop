@@ -442,6 +442,26 @@ def thumb(iid: str):
     return FileResponse(path, headers={"Cache-Control": "public, max-age=604800"})
 
 
+_ARTICLE_IMAGE = re.compile(r"[0-9a-f]{16}\.(jpg|png|gif|webp|avif)")
+_ARTICLE_IMAGE_TYPE = {"jpg": "image/jpeg", "png": "image/png", "gif": "image/gif", "webp": "image/webp",
+                       "avif": "image/avif"}
+
+
+@app.get("/img/{iid}/{name}")
+def article_image(iid: str, name: str):
+    if not _ARTICLE_IMAGE.fullmatch(name):
+        raise HTTPException(404)
+    try:
+        folder = (store.item_dir(iid) / "images").resolve()
+    except ValueError:
+        raise HTTPException(404)
+    path = (folder / name).resolve()
+    if not path.is_relative_to(folder) or not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type=_ARTICLE_IMAGE_TYPE[path.suffix[1:]],
+                        headers={"Cache-Control": "public, max-age=604800"})
+
+
 # ---------- admin ----------
 
 class Key(BaseModel):

@@ -120,7 +120,7 @@
 .prose-reading ul { list-style: disc; padding-left: 1.3em; margin: 0 0 1.15em; }
 .prose-reading ol { list-style: decimal; padding-left: 1.3em; margin: 0 0 1.15em; }
 .prose-reading li { margin: 0.35em 0; }
-.prose-reading img { border-radius: 6px; }
+.prose-reading img { display: block; max-width: 100%; height: auto; margin: 1.15em 0; border-radius: 6px; }
 .prose-reading table { border-collapse: collapse; font-family: var(--font-sans); font-size: 14px; }
 .prose-reading td, .prose-reading th { border: 1px solid var(--border); padding: 6px 10px; }
   @media (max-width: 640px) {
