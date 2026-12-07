@@ -46,7 +46,7 @@ export function HistoryPage() {
           className="h-10"
           disabled={me.isSuccess && !admin}
         />
-        <Button type="submit" className="h-10" disabled={me.isSuccess && !admin}>
+        <Button type="submit" className="h-10 bg-accent-brand text-white hover:bg-accent-brand hover:brightness-95" disabled={me.isSuccess && !admin}>
           <Search /> 搜索
         </Button>
       </form>

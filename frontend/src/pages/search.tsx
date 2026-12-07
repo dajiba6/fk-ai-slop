@@ -30,7 +30,7 @@ export function SearchPage() {
     <main className="mx-auto max-w-[728px] px-5 pt-8 pb-24">
       <h1 className="font-serif text-3xl font-bold">搜索</h1>
       <form
-        className="mt-6 flex gap-2"
+        className="mt-6 flex items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault()
           submit()
@@ -44,13 +44,17 @@ export function SearchPage() {
           className="h-10"
         />
         <Select value={mode} onValueChange={submit}>
-          <SelectTrigger className="h-10 w-28"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-10 w-28 shrink-0 data-[size=default]:h-10">
+            <SelectValue />
+          </SelectTrigger>
           <SelectContent>
             <SelectItem value="semantic">语义</SelectItem>
             <SelectItem value="keyword">关键词</SelectItem>
           </SelectContent>
         </Select>
-        <Button type="submit" className="h-10"><Search /> 搜索</Button>
+        <Button type="submit" className="h-10 shrink-0 bg-accent-brand text-white hover:bg-accent-brand hover:brightness-95">
+          <Search /> 搜索
+        </Button>
       </form>
 
       {results.isFetching && !results.data ? (
