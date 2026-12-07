@@ -1,9 +1,11 @@
+import { useLayoutEffect } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router"
 
 import { SummaryDock } from "@/components/summary-dock"
 import { Toaster } from "@/components/ui/sonner"
 import { api } from "@/lib/api"
+import { isHomeReturn, runHomePin } from "@/lib/home-spot"
 import { useSite } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 import { useWechatShare } from "@/lib/wechat"
@@ -58,6 +60,15 @@ function TopBar() {
   )
 }
 
+function HomeReturnScroll() {
+  const location = useLocation()
+  // Scroll restoration resets a new visit to the top. This effect is mounted after it, so the card pin wins before paint.
+  useLayoutEffect(() => {
+    if (isHomeReturn(location.state)) runHomePin()
+  }, [location])
+  return null
+}
+
 export function Layout() {
   const { pathname, search } = useLocation()
   const siteName = useSite().data?.name
@@ -73,6 +84,7 @@ export function Layout() {
       <SummaryDock />
       <Toaster position="bottom-center" offset={{ bottom: 76 }} mobileOffset={{ bottom: 76 }} />
       <ScrollRestoration />
+      <HomeReturnScroll />
     </>
   )
 }

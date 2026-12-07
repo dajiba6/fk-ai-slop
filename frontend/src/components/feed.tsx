@@ -18,7 +18,7 @@ const GAP = 12
 const COLUMNS = "grid-cols-2 min-[700px]:grid-cols-3 min-[1000px]:grid-cols-4 min-[1300px]:grid-cols-5"
 
 /** Grid cell that spans as many 4px rows as its content needs, giving a masonry layout. */
-function MasonryCell({ children }: { children: ReactNode }) {
+function MasonryCell({ children, cardId }: { children: ReactNode; cardId: string }) {
   const cell = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -34,7 +34,7 @@ function MasonryCell({ children }: { children: ReactNode }) {
     return () => observer.disconnect()
   }, [])
   return (
-    <div ref={cell} className="self-start">
+    <div ref={cell} data-home-card={cardId} className="self-start">
       <div ref={inner}>{children}</div>
     </div>
   )
@@ -42,7 +42,7 @@ function MasonryCell({ children }: { children: ReactNode }) {
 
 export function Masonry({ children }: { children: ReactNode }) {
   return (
-    <div className={cn("grid gap-x-3", COLUMNS)} style={{ gridAutoRows: `${ROW}px` }}>
+    <div data-home-feed className={cn("grid gap-x-3", COLUMNS)} style={{ gridAutoRows: `${ROW}px` }}>
       {children}
     </div>
   )
@@ -163,7 +163,7 @@ export function FeedGrid({
     <>
       <Masonry>
         {items.map((item) => (
-          <MasonryCell key={item.id}>
+          <MasonryCell key={item.id} cardId={item.id}>
             <Card item={item} admin={canSummarize} status={status.get(item.id)} />
           </MasonryCell>
         ))}

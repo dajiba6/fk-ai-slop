@@ -1,9 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Link, useSearchParams } from "react-router"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { Link, useLocation, useSearchParams } from "react-router"
 import { Check, EyeOff, LayoutGrid, ListTodo, Shuffle, Star, ThumbsDown, Users, X, type LucideIcon } from "lucide-react"
 
 import { Avatar } from "@/components/avatar"
 import { FeedGrid, FeedSkeleton } from "@/components/feed"
+import {
+  captureHomeSpot,
+  homeCard,
+  isHomeReturn,
+  pinHomeCard,
+  setHomePin,
+  writeHomeSpot,
+  readHomeSpot,
+  type HomeSpot,
+} from "@/lib/home-spot"
 import { useAdmin, usePagedFeed, useSources } from "@/lib/hooks"
 import { ICON_BUTTON as PILL, ICON_BUTTON_ACTIVE as PILL_ACTIVE, cn } from "@/lib/utils"
 
@@ -84,10 +94,16 @@ function Pills({
 }
 
 export function HomePage() {
+  const location = useLocation()
   const [params, setParams] = useSearchParams()
   const admin = useAdmin()
   const [picking, setPicking] = useState(false)
   const filterBox = useRef<HTMLDivElement>(null)
+  const [returnSpot] = useState<HomeSpot | null>(() => (isHomeReturn(location.state) ? readHomeSpot() : null))
+  const skipRecord = useRef(returnSpot !== null)
+  const settled = useRef(false)
+  const visitKey = useRef<string | null>(null)
+  const correcting = useRef(false)
 
   useEffect(() => {
     if (!picking) return
@@ -103,6 +119,101 @@ export function HomePage() {
   const selected = source.split(",").filter(Boolean)
   const sources = useSources()
   const feed = usePagedFeed("/api/feed", { tab, source, shuffle })
+  const pages = feed.data?.pages.length ?? 0
+  const firstId = feed.items[0]?.id
+  const returning = returnSpot !== null && location.search === returnSpot.search
+  const anchorReady = returning && feed.items.some((item) => item.id === returnSpot.anchorId)
+
+  const record = useCallback(() => {
+    if (skipRecord.current) return
+    const spot = captureHomeSpot(location.search, pages, filterBox.current)
+    if (spot) writeHomeSpot(spot)
+  }, [location.search, pages])
+
+  useEffect(() => {
+    let frame = 0
+    const onScroll = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        record()
+      })
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener("scroll", onScroll)
+      record()
+    }
+  }, [record])
+
+  useEffect(() => {
+    record()
+  }, [record, feed.items.length, firstId])
+
+  const pending = feed.isPending
+  const fetchingNext = feed.isFetchingNextPage
+  const hasNext = feed.hasNextPage
+  const fetchNext = feed.fetchNextPage
+  useEffect(() => {
+    if (!returnSpot || location.search !== returnSpot.search || settled.current || pending || fetchingNext) return
+    if (anchorReady || pages >= returnSpot.pages || !hasNext) {
+      if (!anchorReady) skipRecord.current = false
+      return
+    }
+    void fetchNext()
+  }, [returnSpot, location.search, pages, anchorReady, pending, fetchingNext, hasNext, fetchNext])
+
+  useLayoutEffect(() => {
+    if (!returnSpot || location.search !== returnSpot.search || settled.current) {
+      setHomePin(null)
+      return
+    }
+    const apply = () => {
+      const placed = pinHomeCard(returnSpot)
+      if (placed) skipRecord.current = false
+      return placed
+    }
+    setHomePin(apply)
+    // The navigation commit lets scroll restoration run after this effect; HomeReturnScroll pins then.
+    // A later commit, once the card's page has loaded, has to pin itself.
+    const sameVisit = visitKey.current === location.key
+    visitKey.current = location.key
+    if (sameVisit && anchorReady) apply()
+    return () => setHomePin(null)
+  }, [returnSpot, location.key, location.search, anchorReady])
+
+  useEffect(() => {
+    if (returnSpot && location.search === returnSpot.search && homeCard(returnSpot.anchorId)) settled.current = true
+  }, [returnSpot, anchorReady, location.key, location.search])
+
+  useEffect(() => {
+    if (!returnSpot || location.search !== returnSpot.search || !anchorReady || correcting.current) return
+    const feedEl = document.querySelector("[data-home-feed]")
+    if (!feedEl) return
+    correcting.current = true
+    let own = false
+    const correct = () => {
+      own = true
+      pinHomeCard(returnSpot)
+      own = false
+    }
+    const onScroll = () => {
+      if (!own) end()
+    }
+    const observer = new ResizeObserver(correct)
+    const end = () => {
+      observer.disconnect()
+      window.removeEventListener("scroll", onScroll)
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    observer.observe(feedEl)
+    const timer = window.setTimeout(end, 1500)
+    return () => {
+      clearTimeout(timer)
+      end()
+    }
+  }, [returnSpot, anchorReady, location.search])
 
   const setShuffle = (seed: string | null) => {
     const next = new URLSearchParams(params)
@@ -210,7 +321,10 @@ export function HomePage() {
   )
 
   return (
-    <main className="mx-auto max-w-[1440px] px-4 pt-2 pb-24 sm:px-6">
+    <main
+      className="mx-auto max-w-[1440px] px-4 pt-2 pb-24 sm:px-6"
+      onPointerDownCapture={record}
+    >
       <div
         ref={filterBox}
         className="sticky top-16 z-20 -mx-4 mb-3 bg-background/95 px-4 backdrop-blur sm:-mx-6 sm:px-6"

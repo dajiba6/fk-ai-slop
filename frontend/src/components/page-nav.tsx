@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react"
-import { useLocation, useNavigate } from "react-router"
+import { useNavigate } from "react-router"
 import { ArrowLeft, type LucideIcon } from "lucide-react"
 
+import { readHomeSpot } from "@/lib/home-spot"
 import { ICON_BUTTON, ICON_BUTTON_ACTIVE, cn } from "@/lib/utils"
 
 /** `id` is the DOM id of the section's element on the page. */
@@ -10,7 +11,6 @@ export type PageSection = { id: string; label: string; icon: LucideIcon }
 /** Fixed bottom bar for long posts: back, plus a jump to each section on the page. */
 export function PageNav({ sections, offset }: { sections: PageSection[]; offset: number }) {
   const navigate = useNavigate()
-  const location = useLocation()
   const [active, setActive] = useState<string | null>(null)
   // While a jump animates, the target stays highlighted instead of every section it passes.
   const jumping = useRef<number | null>(null)
@@ -68,7 +68,12 @@ export function PageNav({ sections, offset }: { sections: PageSection[]; offset:
         <button
           title="返回"
           aria-label="返回"
-          onClick={() => (location.key === "default" ? navigate("/") : navigate(-1))}
+          onClick={() => {
+            const spot = readHomeSpot()
+            navigate(spot ? { pathname: "/", search: spot.search } : "/", {
+              state: spot ? { restoreHome: true } : undefined,
+            })
+          }}
           className={ICON_BUTTON}
         >
           <ArrowLeft />
