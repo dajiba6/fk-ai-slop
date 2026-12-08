@@ -5,6 +5,7 @@ import { Check, ChevronDown, Loader2, Sparkles, TriangleAlert, X } from "lucide-
 
 import { api, type SummaryTask } from "@/lib/api"
 import { ACTIVE, useAdmin, useSummaryTasks } from "@/lib/hooks"
+import { burst } from "@/lib/confetti"
 import { playDone } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 
@@ -116,15 +117,20 @@ export function SummaryDock() {
 
   // The post page chimes for its own summary; the dock covers the ones finishing elsewhere.
   const seen = useRef(new Map<string, string>())
+  const trigger = useRef<HTMLButtonElement>(null)
   useEffect(() => {
+    let finished = false
     for (const task of tasks.data ?? []) {
       const before = seen.current.get(task.id)
       if (before && before !== "done" && task.status === "done") {
         if (pathname !== `/p/${task.id}`) playDone()
         client.invalidateQueries({ queryKey: ["/api/feed"] })
+        finished = true
       }
       seen.current.set(task.id, task.status)
     }
+    const rect = trigger.current?.getBoundingClientRect()
+    if (finished && rect) burst(rect.left + rect.width / 2, rect.top + rect.height / 2)
   }, [client, tasks.data, pathname])
 
   useEffect(() => {
@@ -203,6 +209,7 @@ export function SummaryDock() {
         </div>
       )}
       <button
+        ref={trigger}
         onClick={() => setOpen(!open)}
         title={open ? "收起" : label}
         className={cn(
