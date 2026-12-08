@@ -122,7 +122,14 @@
 .prose-reading li { margin: 0.35em 0; }
 .prose-reading img { display: block; max-width: 100%; height: auto; margin: 1.15em 0; border-radius: 6px; }
 .prose-reading table { border-collapse: collapse; font-family: var(--font-sans); font-size: 14px; }
-.prose-reading td, .prose-reading th { border: 1px solid var(--border); padding: 6px 10px; }
+  .prose-reading td, .prose-reading th { border: 1px solid var(--border); padding: 6px 10px; }
+  .prose-reading th { background: var(--card-soft); font-weight: 600; text-align: left; }
+  .prose-reading td { vertical-align: top; }
+  .prose-reading .table-box { overflow-x: auto; margin: 1.4em 0; }
+  .prose-reading .table-box table { width: 100%; line-height: 1.55; }
+  .prose-reading .figure { display: block; margin: 1.6em 0; }
+  .prose-reading .figure img { margin: 0 auto; }
+  .prose-reading .figure .caption { display: block; margin-top: 0.6em; font-family: var(--font-sans); font-size: 13px; line-height: 1.5; color: var(--muted-foreground); text-align: center; }
   @media (max-width: 640px) {
     .prose-reading { font-size: 18px; }
   }

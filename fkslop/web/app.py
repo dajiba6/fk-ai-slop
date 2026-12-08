@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
-from fkslop import chunking, config, db, favorites, pipeline, store, worker
+from fkslop import chunking, config, db, derived, favorites, pipeline, store, worker
 from fkslop import search as retrieval
 from fkslop.mcp_server import server as mcp_server
 from fkslop.summary import TOPICS
@@ -102,9 +102,14 @@ def source_label(source, row):
     return (source or {}).get("name") or row["author"] or item_site(row["id"]) or "手动投递"
 
 
+def sources_by_id():
+    """Subscriptions plus the built-in source that derived articles belong to."""
+    return {derived.SOURCE_ID: derived.SOURCE, **{s["id"]: s for s in store.load_sources()}}
+
+
 def feed_items(rows, request):
     read, later, favorite, _ = reading_state(request)
-    sources = {s["id"]: s for s in store.load_sources()}
+    sources = sources_by_id()
     tags = db.tags_for([row["id"] for row in rows])
     out = []
     for row in rows:
@@ -209,7 +214,7 @@ def sources():
 
 @app.get("/api/sources/{source_id}")
 def source_detail(source_id: str):
-    source = store.get_source(source_id)
+    source = store.get_source(source_id) or (derived.SOURCE if source_id == derived.SOURCE_ID else None)
     if source is None and source_id != "manual":
         raise HTTPException(404, "没有这个来源")
     source = source or {"id": "manual", "name": "手动投递", "platform": "manual"}
@@ -229,7 +234,7 @@ def viewing_history(request: Request, q: str = "", page_no: int = 1):
     entries = store.history()
     needle = q.strip()
     rows = retrieval.items_by_ids([entry["id"] for entry in entries])
-    sources = {source["id"]: source for source in store.load_sources()}
+    sources = sources_by_id()
     text_ids = retrieval.item_ids_with_text(list(rows), needle) if needle else set()
     matched = []
     for entry in entries:
@@ -256,6 +261,7 @@ def watch_stats(request: Request):
     rows = retrieval.items_by_ids([entry["id"] for entry in entries])
     names = {source["id"]: source.get("name") or source["id"] for source in store.load_sources()}
     names["manual"] = "手动投递"
+    names[derived.SOURCE_ID] = derived.SOURCE["name"]
     views = [{"at": entry["at"], "source": rows[entry["id"]]["source_id"]}
              for entry in entries if entry["id"] in rows and entry["at"]]
     used = {view["source"] for view in views}
@@ -296,7 +302,7 @@ def item_detail(request: Request, iid: str):
     subtitle = (meta.get("subtitle") or "").strip()
     if summary and subtitle and summary.startswith(subtitle):
         summary = summary[len(subtitle):].strip()
-    source = store.get_source(meta.get("source_id") or "")
+    source = store.get_source(meta.get("source_id") or "") or (derived.SOURCE if derived.is_derived(meta) else None)
     return {
         "item": {k: meta.get(k) for k in (
             "id", "kind", "platform", "native_id", "title", "subtitle", "author", "site", "url", "published",
@@ -309,6 +315,8 @@ def item_detail(request: Request, iid: str):
         "paragraphs": paragraphs(store.read_transcript(iid), meta.get("chapters")),
         "summary": summary,
         "summary_job": job,
+        "derived": derived.children(iid),
+        "derived_from": derived.parent_of(meta),
         "read": iid in read,
         "later": iid in later,
         "favorite": iid in favorite,
@@ -605,6 +613,16 @@ def admin_submit(request: Request, payload: Url):
     if "source" in result:
         return {"source": public_source(result["source"])}
     return result
+
+
+@app.delete("/api/derived/{iid}")
+def admin_delete_derived(request: Request, iid: str):
+    require_admin(request)
+    try:
+        derived.delete(iid)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"ok": True}
 
 
 @app.post("/api/admin/poll")

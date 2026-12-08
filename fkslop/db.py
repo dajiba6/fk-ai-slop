@@ -95,11 +95,13 @@ def upsert_item(meta, body):
     conn = connect()
     from fkslop import store
     directory = store.item_dir(meta["id"])
+    # A derived article's card shows its one-line conclusion rather than its opening section.
+    excerpt = meta.get("subtitle") if meta.get("derived_from") else plain_excerpt(body, meta.get("title"))
     conn.execute(
         """INSERT OR REPLACE INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (meta["id"], meta["platform"], meta.get("kind", "video"), meta.get("source_id"), meta.get("title"),
          meta.get("author"), meta.get("url"), str(meta.get("published") or ""), published_ts(meta.get("published")),
-         int(bool(meta.get("date_approx"))), meta.get("duration"), plain_excerpt(body, meta.get("title")),
+         int(bool(meta.get("date_approx"))), meta.get("duration"), excerpt,
          meta.get("transcript"), int((directory / "summary.md").is_file()),
          int((directory / "thumb.jpg").is_file()), int(bool(meta.get("backfill"))), meta.get("added_at")),
     )
@@ -140,6 +142,14 @@ def replace_chunks(item_id, chunks):
     except Exception:
         conn.execute("ROLLBACK")
         raise
+
+
+def delete_item(item_id):
+    replace_chunks(item_id, [])
+    conn = connect()
+    conn.execute("DELETE FROM item_tags WHERE item_id=?", (item_id,))
+    conn.execute("DELETE FROM items WHERE id=?", (item_id,))
+    conn.execute("DELETE FROM jobs WHERE target=? AND status='queued'", (item_id,))
 
 
 def store_vectors(rows):

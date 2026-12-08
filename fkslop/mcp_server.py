@@ -1,7 +1,8 @@
-from typing import Literal
+from typing import Literal, TypedDict
 
 from mcp.server.mcpserver import MCPServer
 
+from fkslop import derived
 from fkslop import search as retrieval
 from fkslop import store
 
@@ -9,7 +10,14 @@ INSTRUCTIONS = """用户自建媒体站的资料库：只收录用户指定来�
 小红书笔记只收标题、简介和链接；视频笔记只有手动提取过才有逐字稿。播客单集带节目简介，只有打开或总结过的才有逐字稿。
 逐字稿来自平台字幕或本地语音识别，可能有识别错误；summary 是 AI 生成的，不是作者原话。
 用户收藏的条目是其精选内容，search / list_items 传 favorites_only=true 可只查收藏；用户标记为没用的条目不会出现在结果里。
-引用时给出标题、作者、日期和返回的 url（视频链接已带时间点）。只读，不能添加或修改内容。"""
+引用时给出标题、作者、日期和返回的 url（视频链接已带时间点）。
+唯一能写入的是「延伸调查」：用户让你针对某个条目（或视频里的一段）深入调查并发到站上时，先调用 derived_article_guide
+读格式要求，写好后用 check_derived_article 检查，没有错误再用 publish_derived_article 发布。其他内容只读。"""
+
+
+class UploadImage(TypedDict):
+    name: str
+    data: str
 
 server = MCPServer(name="fk-ai-slop", instructions=INSTRUCTIONS)
 
@@ -69,7 +77,45 @@ def get_item(id: str, part: Literal["summary", "transcript", "full"] = "summary"
     用 next_offset_chunk 翻页）；part=full 对文章返回全文 Markdown，对视频等同 transcript。
     around_chunk 指定时返回该切块前后各 2 块。
     """
-    return retrieval.get_item(id, part, around_chunk, 2, offset_chunk, min(limit_chunks, 40))
+    info = retrieval.get_item(id, part, around_chunk, 2, offset_chunk, min(limit_chunks, 40))
+    if "error" not in info:
+        info["derived"] = [{k: d[k] for k in ("id", "title", "subtitle", "start", "end")}
+                           for d in derived.children(id)]
+    return info
+
+
+@server.tool()
+def derived_article_guide() -> str:
+    """延伸调查文章的格式要求、结构模板和发布流程。写之前必须先读。"""
+    return derived.guide()
+
+
+@server.tool()
+def check_derived_article(parent_id: str, title: str, subtitle: str, body: str,
+                          start: int | None = None, end: int | None = None,
+                          images: list[UploadImage] | None = None,
+                          topics: list[str] | None = None, entities: list[str] | None = None,
+                          id: str | None = None) -> dict:
+    """只检查、不保存。返回 ok、errors（必须改）和 warnings（建议看）。参数含义同 publish_derived_article。"""
+    return derived.check(parent_id, title, subtitle, body, start, end, list(images or []), topics, entities, id)
+
+
+@server.tool()
+def publish_derived_article(parent_id: str, title: str, subtitle: str, body: str,
+                            start: int | None = None, end: int | None = None,
+                            images: list[UploadImage] | None = None,
+                            topics: list[str] | None = None, entities: list[str] | None = None,
+                            id: str | None = None, agent: str | None = None) -> dict:
+    """发布一篇延伸调查，挂在原内容下面，并出现在首页。
+
+    parent_id 是原内容的条目 id；start / end 是调查对应的视频时间段（秒），整期内容或文章不填。
+    subtitle 是一句话结论。body 是受限 Markdown（见 derived_article_guide）。
+    images 用于上传本地生成的图片：[{name, data(base64)}]，正文里写 ![说明](upload:name)。
+    id 传已发布的延伸调查 id 表示更新它。agent 写你自己的名字。
+    有错误时不保存，返回 errors；成功返回 id 和 url。
+    """
+    return derived.publish(parent_id, title, subtitle, body, start, end, list(images or []), topics, entities,
+                           id, agent)
 
 
 def main():

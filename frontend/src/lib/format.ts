@@ -26,6 +26,11 @@ export function clock(seconds: number | null | undefined) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`
 }
 
+/** "10:00–20:00", or null without a complete range. */
+export function clockSpan(start: number | null | undefined, end: number | null | undefined) {
+  return start == null || end == null ? null : `${clock(start)}–${clock(end)}`
+}
+
 export function niceDate(value: string | null | undefined, approx?: boolean) {
   if (!value) return ""
   const moment = new Date(value)

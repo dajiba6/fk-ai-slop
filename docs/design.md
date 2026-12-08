@@ -1,6 +1,6 @@
 # fk_ai_slop 设计
 
-自用媒体站：只收指定来源的内容，Substack 式排版。站内内容同时是一份可检索的个人资料库，通过只读 MCP 提供给 Agent。
+自用媒体站：只收指定来源的内容，Substack 式排版。站内内容同时是一份可检索的个人资料库，通过 MCP 提供给 Agent（只读，唯一的例外是发布延伸调查）。
 
 ## 范围
 
@@ -92,11 +92,21 @@ fkslop/
 
 公网访问：把反向代理或隧道（如 Cloudflare Tunnel）指向 `127.0.0.1:8090` 即可。
 
-## MCP（只读）
+## MCP
 
 - `search(query?, author?, source?, platform?, date_from?, date_to?, mode="semantic"|"keyword", top_k)`
 - `list_items(source?, platform?, date_from?, date_to?, limit)`
-- `get_item(id, part="summary"|"transcript"|"full", around_chunk?)`
+- `get_item(id, part="summary"|"transcript"|"full", around_chunk?)`：结果带 `derived`，列出已挂在它下面的延伸调查
+- `derived_article_guide()`、`check_derived_article(...)`、`publish_derived_article(...)`：唯一的写入口，见下节
+
+## 延伸调查
+
+外部 Agent 针对某个条目（可选一段视频时间 `start` / `end`）写的调查文章，按 [`skills/fk-derived-article/SKILL.md`](../skills/fk-derived-article/SKILL.md) 的格式写（`derived_article_guide` 返回的就是这份文件）。
+
+- 存储：普通文章条目 `art-<12hex>`，`source_id: derived`（内置来源“延伸调查”），`derived_from` 指向原内容，`range` 记时间段；`subtitle` 是一句话结论，也用作卡片摘要。进首页信息流，公开可见。
+- 校验（`fkslop/derived.py`）：正文是受限 Markdown，只允许 `##` / `###`、列表、引用、表格（≤ 6 列）、带说明的图片；不允许 HTML、代码块、一级标题；链接只能是 http(s)、`#t=秒`（原视频时间点）、`/p/<id>`。不通过就不保存，逐行返回错误。
+- 图片：`images` 里的 base64 上传和正文里的外链图片都存到 `images/`，第一张作为封面；更新时删掉不再引用的图片。
+- 页面：原内容在 AI 总结下面列出延伸调查（时间段可点击播放），逐字稿里对应段落左侧加细线并在开头放入口；延伸调查页顶部是“延伸自”卡片，正文里的时间点跳回原视频。管理员可删除（`DELETE /api/derived/{id}`），原内容不受影响。
 
 本机用 stdio（`fk mcp`）；网站同时在 `/mcp` 提供 Streamable HTTP，需 `Authorization: Bearer <ADMIN_KEY>`。
 
@@ -112,7 +122,7 @@ cp .env.example .env          # 填 ADMIN_KEY
 .venv/bin/fk rebuild          # 从文件重建索引
 ```
 
-前端开发：先跑 `fk serve`，再在 `frontend/` 里 `npm run dev`（Vite 把 `/api`、`/thumb` 代理到 8090）。
+前端开发：先跑 `fk serve`，再在 `frontend/` 里 `npm run dev`（Vite 把 `/api`、`/thumb`、`/img` 代理到 8090）。
 
 systemd（用户级）：
 

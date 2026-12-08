@@ -42,8 +42,12 @@ function metaLine(detail: ItemDetail, name: string) {
     .join(" · ")
 }
 
-/** The full summary, or a short excerpt when there is no summary. */
-function highlights({ summary, paragraphs, body }: ItemDetail) {
+const isDerived = (detail: ItemDetail) => detail.item.source_id === "derived"
+
+/** A derived article in full, else the full summary, else a short excerpt. */
+function highlights(detail: ItemDetail) {
+  const { summary, paragraphs, body } = detail
+  if (isDerived(detail)) return body.trim()
   if (summary?.trim()) return summary.trim()
   const text = (paragraphs.map((p) => p.text).join("") || body).replace(/\s+/g, " ").trim()
   return text.length > EXCERPT ? `${text.slice(0, EXCERPT)}……` : text
@@ -53,6 +57,7 @@ function ShareCard({ detail, cover, name, url }: { detail: ItemDetail; cover: bo
   const { item, summary } = detail
   const qr = `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(url, { border: 0, ecc: "M" }))}`
   const text = highlights(detail)
+  const derived = isDerived(detail)
   return (
     <div style={{ width: WIDTH }} className="bg-background px-12 pt-12 pb-10 text-foreground">
       {cover && <img src={`/thumb/${item.id}`} alt="" className="mb-8 max-h-[440px] w-full rounded-xl object-cover" />}
@@ -63,7 +68,7 @@ function ShareCard({ detail, cover, name, url }: { detail: ItemDetail; cover: bo
       {text && (
         <section className="prose-reading mt-8 rounded-xl bg-card-soft px-6 py-5 text-[17px]">
           <div className="mb-2 font-sans text-xs font-bold tracking-widest text-accent-brand uppercase">
-            {summary ? "AI 总结" : "内容摘录"}
+            {derived ? "延伸调查" : summary ? "AI 总结" : "内容摘录"}
           </div>
           <Markdown remarkPlugins={[remarkGfm]} components={{ a: PlainLink }}>
             {text}
@@ -74,7 +79,7 @@ function ShareCard({ detail, cover, name, url }: { detail: ItemDetail; cover: bo
       <footer className="mt-10 flex items-center gap-5 border-t pt-6">
         <img src={qr} alt="" className="size-24 flex-none" />
         <div className="min-w-0">
-          <div className="text-base font-semibold">扫码查看全文和逐字稿</div>
+          <div className="text-base font-semibold">{derived ? "扫码阅读全文" : "扫码查看全文和逐字稿"}</div>
           <div className="mt-1 text-xs break-all text-muted-foreground">{url}</div>
         </div>
       </footer>
@@ -167,7 +172,7 @@ function linkText(detail: ItemDetail, name: string, url: string) {
   const blocks = [
     `【${item.title.trim()}】\n${metaLine(detail, name)}`,
     item.subtitle?.trim(),
-    `AI 总结和逐字稿：\n${url}`,
+    isDerived(detail) ? url : `AI 总结和逐字稿：\n${url}`,
   ]
   return blocks.filter(Boolean).join("\n\n")
 }

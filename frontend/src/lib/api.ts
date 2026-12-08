@@ -66,10 +66,34 @@ export type ItemDetail = {
   paragraphs: Paragraph[]
   summary: string | null
   summary_job: { status: string; error: string | null } | null
+  derived: DerivedRef[]
+  derived_from: DerivedParent | null
   read: boolean
   later: boolean
   favorite: boolean
   useless: boolean
+}
+
+/** A follow-up research article attached to an item, optionally about one stretch of a video. */
+export type DerivedRef = {
+  id: string
+  title: string
+  subtitle: string | null
+  start: number | null
+  end: number | null
+  published: string
+  has_thumb: boolean
+}
+
+export type DerivedParent = {
+  id: string
+  title: string
+  kind: string
+  platform: string
+  duration: number | null
+  has_thumb: boolean
+  start: number | null
+  end: number | null
 }
 
 export type ItemStatus = {

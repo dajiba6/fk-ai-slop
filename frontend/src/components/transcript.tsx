@@ -1,6 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from "react"
+import {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type Ref,
+} from "react"
 
-import type { Paragraph } from "@/lib/api"
+import { DerivedChip } from "@/components/derived"
+import type { DerivedRef, Paragraph } from "@/lib/api"
 import { clock } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -87,20 +97,40 @@ function keepVisible(container: HTMLElement | null, el: HTMLElement | undefined,
     container.scrollTop = top - (container.clientHeight - el.offsetHeight) / 2
 }
 
+/** Without a player, a time link brings the transcript to that moment instead. */
+export type TranscriptHandle = { reveal: (seconds: number) => void }
+
 export function TranscriptBlock({
   paragraphs,
   summary,
   duration,
   onSeek,
   maxHeight,
+  derived = [],
+  ref,
 }: {
   paragraphs: Paragraph[]
   summary: string | null
   duration: number | null | undefined
   onSeek: ((seconds: number) => void) | null
   maxHeight?: string
+  derived?: DerivedRef[]
+  ref?: Ref<TranscriptHandle>
 }) {
   const length = useMemo(() => lengthLabel(paragraphs), [paragraphs])
+  // Paragraphs a derived article covers get a quiet rule; its link sits where the stretch begins.
+  const spans = useMemo(() => {
+    const timed = derived.filter((d) => d.start != null && d.end != null)
+    const startsAt = new Map<number, DerivedRef[]>()
+    for (const d of timed) {
+      const at = paragraphAt(paragraphs, d.start!)
+      startsAt.set(at, [...(startsAt.get(at) ?? []), d])
+    }
+    const covered = paragraphs.map((p, i) =>
+      timed.some((d) => (p.start >= d.start! || paragraphAt(paragraphs, d.start!) === i) && p.start < d.end!),
+    )
+    return { startsAt, covered }
+  }, [derived, paragraphs])
   const end = duration || paragraphs[paragraphs.length - 1]?.start || 0
   const chapters = useMemo(() => chaptersFor(paragraphs, summary, end), [paragraphs, summary, end])
   const chapterParagraph = useMemo(
@@ -172,22 +202,42 @@ export function TranscriptBlock({
     keepVisible(chips.current, chipItems.current[active] ?? undefined, true)
   }, [active])
 
-  const jump = (i: number) => {
+  const scrollToParagraph = (index: number, chapter: number) => {
     const box = text.current
-    const el = blocks.current[chapterParagraph[i]]
+    const el = blocks.current[index]
     if (!box || !el) return
     const top = Math.max(0, Math.min(el.offsetTop - 8, box.scrollHeight - box.clientHeight))
     if (jumping.current) clearTimeout(jumping.current.timer)
     jumping.current = { top, timer: window.setTimeout(() => (jumping.current = null), 1500) }
-    setActive(i)
+    setActive(chapter)
     box.scrollTo({ top, behavior: "smooth" })
   }
+  const jump = (i: number) => scrollToParagraph(chapterParagraph[i], i)
+
+  const section = useRef<HTMLElement>(null)
+  const [flash, setFlash] = useState<number | null>(null)
+  const flashTimer = useRef(0)
+  useEffect(() => () => clearTimeout(flashTimer.current), [])
+  useImperativeHandle(ref, () => ({
+    reveal(seconds) {
+      const index = paragraphAt(paragraphs, seconds)
+      let chapter = 0
+      chapterParagraph.forEach((at, i) => {
+        if (at <= index) chapter = i
+      })
+      section.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+      scrollToParagraph(index, chapter)
+      setFlash(index)
+      clearTimeout(flashTimer.current)
+      flashTimer.current = window.setTimeout(() => setFlash(null), 1800)
+    },
+  }))
 
   const hasRail = chapters.length > 0
   const style: CSSProperties = { maxHeight: maxHeight ?? "min(68vh, 600px)" }
 
   return (
-    <section className="overflow-hidden rounded-xl bg-card-soft">
+    <section ref={section} className="scroll-mt-20 overflow-hidden rounded-xl bg-card-soft">
       <div className="flex items-center gap-2 border-b border-black/5 px-4 py-3">
         <h2 className="font-sans text-base font-bold">逐字稿</h2>
         {length && <span className="rounded bg-black/5 px-1.5 py-px text-xs font-medium tabular-nums">{length}</span>}
@@ -250,7 +300,14 @@ export function TranscriptBlock({
                     <span className="ml-1.5 font-medium text-muted-foreground tabular-nums">{clock(chapter.start)}</span>
                   </h3>
                 )}
-                <p className="!mb-0 py-2.5">
+                {spans.startsAt.get(i)?.map((d) => <DerivedChip key={d.id} item={d} className="mt-3" />)}
+                <p
+                  className={cn(
+                    "!mb-0 py-2.5 transition-colors duration-700",
+                    spans.covered[i] && "-ml-3.5 border-l-2 border-accent-brand/30 pl-3",
+                    flash === i && "bg-accent-brand/10",
+                  )}
+                >
                   {onSeek ? (
                     <a
                       href={`#t=${Math.floor(p.start)}`}

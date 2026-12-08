@@ -206,7 +206,7 @@ uv pip install --python ~/.local/opt/asr-venv/bin/python funasr torch torchaudio
 
 ## MCP
 
-存档以 MCP 服务的形式提供四个工具：
+存档以 MCP 服务的形式提供这些工具：
 
 | 工具 | 作用 |
 | --- | --- |
@@ -214,6 +214,11 @@ uv pip install --python ~/.local/opt/asr-venv/bin/python funasr torch torchaudio
 | `list_items` | 按元数据列出条目，最新的在前 |
 | `list_sources` | 列出所有来源，包括已删除但内容仍可检索的来源 |
 | `get_item` | 读取一条内容的总结、文字稿（按切块分页）或全文 |
+| `derived_article_guide` | 延伸调查文章的格式要求 |
+| `check_derived_article` | 检查一篇延伸调查，不保存 |
+| `publish_derived_article` | 发布（或更新）延伸调查，挂在原内容下面 |
+
+延伸调查是 Agent 唯一能写入的内容，格式见 [skills/fk-derived-article/SKILL.md](skills/fk-derived-article/SKILL.md)。
 
 通过 HTTP 连接正在运行的 `fk serve`：
 

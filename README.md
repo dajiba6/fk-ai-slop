@@ -206,7 +206,7 @@ Xiaohongshu is read through [xiaohongshu-mcp](https://github.com/xpzouying/xiaoh
 
 ## MCP
 
-The archive is exposed as an MCP server with four tools:
+The archive is exposed as an MCP server:
 
 | Tool | What it does |
 | --- | --- |
@@ -214,6 +214,11 @@ The archive is exposed as an MCP server with four tools:
 | `list_items` | List posts by metadata, newest first |
 | `list_sources` | List every source, including removed ones whose posts are still searchable |
 | `get_item` | Read a post's summary, transcript (paged by chunk) or full text |
+| `derived_article_guide` | The format an agent must follow to write a follow-up research article |
+| `check_derived_article` | Validate a follow-up article without saving it |
+| `publish_derived_article` | Publish (or update) a follow-up article under the post it digs into |
+
+Follow-up articles are the only thing an agent can write. The format lives in [skills/fk-derived-article/SKILL.md](skills/fk-derived-article/SKILL.md).
 
 Over HTTP, from a running `fk serve`:
 

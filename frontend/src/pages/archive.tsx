@@ -44,6 +44,7 @@ export function ArchivePage() {
               <SelectItem key={s.id} value={s.id}>{s.name}{s.removed ? "（已移除）" : ""}</SelectItem>
             ))}
             <SelectItem value="manual">手动投递</SelectItem>
+            <SelectItem value="derived">延伸调查</SelectItem>
           </SelectContent>
         </Select>
         <Select value={filters.platform || ALL} onValueChange={(v) => set("platform", v)}>

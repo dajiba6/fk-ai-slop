@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useParams } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 import Markdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { toast } from "sonner"
@@ -20,14 +20,28 @@ import {
   ScrollText,
   Sparkles,
   Star,
+  Telescope,
   ThumbsDown,
+  Trash2,
 } from "lucide-react"
 
 import { Avatar } from "@/components/avatar"
+import { DerivedKicker, DerivedList } from "@/components/derived"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { PageNav, type PageSection } from "@/components/page-nav"
 import { Player, type PlayerHandle } from "@/components/player"
 import { ShareButton } from "@/components/share"
-import { TranscriptBlock } from "@/components/transcript"
+import { TranscriptBlock, type TranscriptHandle } from "@/components/transcript"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api, type ItemDetail, type ItemStatus } from "@/lib/api"
@@ -106,9 +120,56 @@ function seekLink(onSeek: ((seconds: number) => void) | null) {
   }
 }
 
+/** A derived article's time links open its parent at that moment; site links stay in the app. */
+function derivedLink(parentId: string) {
+  return function MarkdownLink({ href, children, ...rest }: ComponentProps<"a">) {
+    const match = href?.match(/^#t=(\d+)/)
+    if (match) {
+      return (
+        <Link
+          to={`/p/${parentId}#t=${match[1]}`}
+          className="font-sans text-[0.8em] font-semibold text-accent-brand no-underline tabular-nums"
+        >
+          {children}
+        </Link>
+      )
+    }
+    if (href?.startsWith("/p/")) return <Link to={href}>{children}</Link>
+    return (
+      <a href={href} target="_blank" rel="noopener" {...rest}>
+        {children}
+      </a>
+    )
+  }
+}
+
+function TableBox(props: ComponentProps<"table">) {
+  return (
+    <div className="table-box">
+      <table {...props} />
+    </div>
+  )
+}
+
+/** Derived articles always caption their images; the alt text doubles as the caption. */
+function Figure({ alt, ...props }: ComponentProps<"img">) {
+  return (
+    <span className="figure">
+      <img alt={alt} loading="lazy" {...props} />
+      {alt && <span className="caption">{alt}</span>}
+    </span>
+  )
+}
+
 export function PostPage() {
   const { id = "" } = useParams()
+  // A fresh page per item, so following a link to another item re-reads its #t= start.
+  return <Post key={id} id={id} />
+}
+
+function Post({ id }: { id: string }) {
   const client = useQueryClient()
+  const navigate = useNavigate()
   const detail = useLiveDetail(id)
   const admin = useAdmin()
   const features = useSite().data?.features
@@ -172,6 +233,18 @@ export function PostPage() {
     onSuccess: () => Promise.all([refresh(), client.invalidateQueries({ queryKey: ["summaries"] })]),
     onError: (error) => toast.error(error.message),
   })
+  const remove = useMutation({
+    mutationFn: () => api.delete(`/api/derived/${id}`),
+    onSuccess: () => {
+      const parent = client.getQueryData<ItemDetail>(["item", id])?.derived_from?.id
+      client.removeQueries({ queryKey: ["item", id] })
+      client.invalidateQueries({ queryKey: ["/api/feed"] })
+      if (parent) client.invalidateQueries({ queryKey: ["item", parent] })
+      toast.success("已删除")
+      navigate(parent ? `/p/${parent}` : "/", { replace: true })
+    },
+    onError: (error) => toast.error(error.message),
+  })
 
   // Opening a post counts as read, and joins the private viewing history.
   const autoRead = useRef<string | null>(null)
@@ -218,6 +291,15 @@ export function PostPage() {
     requestSummary()
   }, [admin, features, id, loaded, requestSummary])
 
+  // A #t= link into an item with no player (Xiaohongshu) lands on that moment of the transcript.
+  const transcriptBox = useRef<TranscriptHandle>(null)
+  const revealed = useRef(false)
+  useEffect(() => {
+    if (revealed.current || initialSeek == null || !loaded || loaded.item.platform !== "xiaohongshu") return
+    revealed.current = true
+    if (loaded.paragraphs.length) requestAnimationFrame(() => transcriptBox.current?.reveal(initialSeek))
+  }, [initialSeek, loaded])
+
   const seek = (seconds: number) => {
     player.current?.seek(seconds)
     const box = playerBox.current
@@ -240,14 +322,31 @@ export function PostPage() {
     return <p className="py-24 text-center text-muted-foreground">{detail.error.message}</p>
   }
 
-  const { item, source, topics, entities, body, paragraphs, summary, summary_job: summaryJob, read, later, favorite, useless } =
-    detail.data
+  const {
+    item,
+    source,
+    topics,
+    entities,
+    body,
+    paragraphs,
+    summary,
+    summary_job: summaryJob,
+    derived,
+    derived_from: parent,
+    read,
+    later,
+    favorite,
+    useless,
+  } = detail.data
   const name = source?.name || item.author || item.site || "手动投递"
   const summarizing = JOB_ACTIVE.includes(summaryJob?.status ?? "") || action.isPending
   const linkOnly = item.platform === "xiaohongshu"
-  const components = { a: seekLink(linkOnly ? null : seek) }
-
+  const isDerived = item.source_id === "derived"
   const hasPlayer = item.kind === "video" && !linkOnly
+  const reveal = (seconds: number) => transcriptBox.current?.reveal(seconds)
+  const timeSeek = hasPlayer ? seek : paragraphs.length ? reveal : null
+  const components = { a: seekLink(timeSeek), table: TableBox }
+  const bodyComponents = parent ? { a: derivedLink(parent.id), table: TableBox, img: Figure } : components
   const hasTranscript = item.kind === "video"
   const sections: PageSection[] = [
     hasPlayer && (item.audio_url ? { id: "player", label: "音频", icon: Headphones } : { id: "player", label: "视频", icon: MonitorPlay }),
@@ -255,6 +354,7 @@ export function PostPage() {
       ? { id: "original", label: "视频", icon: MonitorPlay }
       : { id: "original", label: "原帖", icon: ImageIcon }),
     summary && { id: "summary", label: "AI 总结", icon: Bot },
+    derived.length > 0 && { id: "derived", label: "延伸调查", icon: Telescope },
     item.kind === "article" && { id: "body", label: "正文", icon: FileText },
     item.kind !== "article" && !linkOnly && body.trim() && { id: "body", label: "节目简介", icon: Info },
     hasTranscript && { id: "transcript", label: "逐字稿", icon: ScrollText },
@@ -262,10 +362,12 @@ export function PostPage() {
 
   const transcript = paragraphs.length ? (
     <TranscriptBlock
+      ref={transcriptBox}
       paragraphs={paragraphs}
       summary={summary}
       duration={item.duration}
       onSeek={linkOnly ? null : seek}
+      derived={derived}
       maxHeight={pinned && playerHeight ? `max(280px, calc(100dvh - ${playerHeight + 64 + 24 + 64}px))` : undefined}
     />
   ) : (
@@ -295,6 +397,7 @@ export function PostPage() {
     <main className="mx-auto max-w-[728px] px-5 pt-8 pb-28">
       <title>{item.title}</title>
       <header className="mb-8">
+        {parent && <DerivedKicker parent={parent} />}
         <h1 className="font-serif text-[32px] leading-tight font-bold tracking-tight sm:text-[40px]">{item.title}</h1>
         {item.subtitle && <p className="mt-3 font-serif text-xl leading-snug text-foreground/70">{item.subtitle}</p>}
         <div className="mt-6 flex items-center gap-3">
@@ -374,6 +477,7 @@ export function PostPage() {
                 <ThumbsDown className={cn(useless && "fill-current")} />
               </button>
               {!summary &&
+                !isDerived &&
                 features?.summary !== false &&
                 (!linkOnly || item.kind === "video" || body.trim() || paragraphs.length > 0) && (
                   <button
@@ -389,10 +493,31 @@ export function PostPage() {
                 )}
             </>
           )}
-          <a href={item.url} target="_blank" rel="noopener" title="原链接" aria-label="原链接" className={ICON_BUTTON}>
-            <ExternalLink />
-          </a>
+          {!isDerived && (
+            <a href={item.url} target="_blank" rel="noopener" title="原链接" aria-label="原链接" className={ICON_BUTTON}>
+              <ExternalLink />
+            </a>
+          )}
           <ShareButton detail={detail.data} name={name} />
+          {admin && isDerived && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <button title="删除" aria-label="删除" className={ICON_BUTTON} disabled={remove.isPending}>
+                  {remove.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                </button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>删除这篇延伸调查？</AlertDialogTitle>
+                  <AlertDialogDescription>文章、图片和索引都会删掉，原内容不受影响。删除后无法恢复。</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="flex-row justify-end">
+                  <AlertDialogCancel>取消</AlertDialogCancel>
+                  <AlertDialogAction variant="destructive" onClick={() => remove.mutate()}>删除</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
       </header>
 
@@ -449,6 +574,8 @@ export function PostPage() {
         </p>
       ) : null}
 
+      {derived.length > 0 && <DerivedList items={derived} onSeek={timeSeek} playable={hasPlayer} />}
+
       {linkOnly ? (
         <section>
           {body.trim() && <p className="whitespace-pre-line text-foreground/80">{body}</p>}
@@ -461,7 +588,7 @@ export function PostPage() {
       ) : item.kind === "article" ? (
         <section id="body" className="prose-reading">
           {body.trim() ? (
-            <Markdown remarkPlugins={[remarkGfm]} components={components}>
+            <Markdown remarkPlugins={[remarkGfm]} components={bodyComponents}>
               {body}
             </Markdown>
           ) : (
