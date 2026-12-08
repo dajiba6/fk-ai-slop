@@ -52,7 +52,7 @@ No ads, no engagement metrics. Files on disk are the source of truth, so your ar
     </td>
     <td width="33%" valign="top">
       <h3>Summaries on demand</h3>
-      Any OpenAI-compatible model: DeepSeek, GLM, Qwen, OpenAI or a local server. Start one from a feed card and follow it in a floating panel; a soft chime tells you when it lands.
+      Any OpenAI-compatible model: DeepSeek, GLM, Qwen, OpenAI or a local server. Start one from a feed card and follow it in a floating panel; a soft chime and a burst of confetti tell you when it lands.
     </td>
   </tr>
   <tr>
@@ -72,7 +72,7 @@ No ads, no engagement metrics. Files on disk are the source of truth, so your ar
   <tr>
     <td valign="top">
       <h3>Reading workflow</h3>
-      Unread, read later and favorites; archive by creator and month; pin the player while you read; share a summary as a long image.
+      Unread, read later and favorites; archive by creator and month; pin the player while you read.
     </td>
     <td valign="top">
       <h3>Notes-friendly</h3>
@@ -81,6 +81,20 @@ No ads, no engagement metrics. Files on disk are the source of truth, so your ar
     <td valign="top">
       <h3>Degrades gracefully</h3>
       No LLM, no GPU, no Ollama? The matching buttons simply disappear and everything else keeps working.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>Follow-up research</h3>
+      Ask an agent to dig into a post, check its claims and publish the result as an article under the original post and in the feed. Every line is checked before it is saved.
+    </td>
+    <td valign="top">
+      <h3>Charts and diagrams</h3>
+      Follow-up articles can include 9 kinds of data charts, such as line, bar, pie, funnel and Sankey (<a href="https://ui.bklit.com">Bklit UI</a>), and 7 kinds of diagrams, such as flowcharts, structure, sequence and mind maps (Mermaid drawn by <a href="https://pele.run">Pele</a>). They use the site palette and switch to a vertical layout on phones.
+    </td>
+    <td valign="top">
+      <h3>Share and print</h3>
+      Turn a summary or follow-up article into a long image or a PDF once its charts have drawn, or copy a short text with the link to paste into a chat.
     </td>
   </tr>
 </table>
@@ -127,18 +141,21 @@ flowchart LR
     F --> X[("SQLite index<br/>FTS5 · sqlite-vec · tags")]
     X --> W["Web UI"]
     X --> M["MCP"]
+    A["Agent"] <-- "search · publish follow-ups" --> M
+    M --> F
 ```
 
 - `fk serve` runs the FastAPI site, the job workers and the `/mcp` endpoint in one process.
 - A systemd timer (or cron) calls `fk poll` to queue new posts from every source.
 - Each item lives in its own folder under the data directory. The SQLite index is disposable: `fk rebuild` recreates it from the files.
 - Jobs run in separate lanes (network, ASR, LLM, embeddings) with retries and back-off, so one slow GPU job never blocks the feed.
+- Follow-up articles that agents publish over MCP are item folders too. Their ```` ```mermaid ```` diagrams are syntax-checked with Pele through Node at publish time; the check is skipped when Node or the frontend dependencies are missing.
 
 More detail in [docs/design.md](docs/design.md) (Chinese).
 
 ## Quick start
 
-Requirements: Python 3.12+, [uv](https://docs.astral.sh/uv/), Node.js 20+ (to build the frontend; yt-dlp also uses it for YouTube).
+Requirements: Python 3.12+, [uv](https://docs.astral.sh/uv/), Node.js 20+ (to build the frontend; yt-dlp uses it for YouTube, and it checks diagrams in follow-up articles).
 
 ```bash
 git clone https://github.com/dajiba6/fk-ai-slop.git
@@ -265,7 +282,7 @@ cd frontend && npm run dev          # Vite dev server with hot reload
 npm run lint                        # oxlint
 ```
 
-Backend: FastAPI, SQLite (FTS5 + sqlite-vec), httpx, yt-dlp. Frontend: React 19, TanStack Query, Tailwind CSS 4, lucide icons.
+Backend: FastAPI, SQLite (FTS5 + sqlite-vec), httpx, yt-dlp. Frontend: React 19, TanStack Query, Tailwind CSS 4, lucide icons; charts with [Bklit UI](https://ui.bklit.com) (source in `frontend/src/components/charts/`) and diagrams with [Pele](https://pele.run).
 
 ## Disclaimer
 

@@ -52,7 +52,7 @@
     </td>
     <td width="33%" valign="top">
       <h3>按需 AI 总结</h3>
-      支持任何 OpenAI 兼容接口：DeepSeek、GLM、通义千问、OpenAI 或本地模型。在首页卡片上一键开始，悬浮面板实时显示进度，完成时有一声轻提示音。
+      支持任何 OpenAI 兼容接口：DeepSeek、GLM、通义千问、OpenAI 或本地模型。在首页卡片上一键开始，悬浮面板实时显示进度，完成时有一声轻提示音和一阵彩纸。
     </td>
   </tr>
   <tr>
@@ -72,7 +72,7 @@
   <tr>
     <td valign="top">
       <h3>顺手的阅读流程</h3>
-      未看 / 稍后看 / 收藏；按创作者和月份归档；边读边固定播放器；把总结分享成一张长图。
+      未看 / 稍后看 / 收藏；按创作者和月份归档；边读边固定播放器。
     </td>
     <td valign="top">
       <h3>笔记友好</h3>
@@ -81,6 +81,20 @@
     <td valign="top">
       <h3>缺什么就关什么</h3>
       没有大模型、没有 GPU、没有 Ollama？对应的按钮会自动隐藏，其他功能照常使用。
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>延伸调查</h3>
+      让 Agent 针对一条内容去查资料、核对说法，把结果写成文章挂在原内容下面，也出现在首页。发布前逐行检查格式，不合格就退回。
+    </td>
+    <td valign="top">
+      <h3>数据图和示意图</h3>
+      延伸调查里可以放折线、柱状、饼图、漏斗、桑基等 9 种数据图（<a href="https://ui.bklit.com">Bklit UI</a>），以及流程图、结构图、时序图、思维导图等 7 种示意图（<a href="https://pele.run">Pele</a> 渲染 Mermaid）。配色跟随站点，手机上自动改成竖排。
+    </td>
+    <td valign="top">
+      <h3>分享和打印</h3>
+      总结和延伸调查都能生成长图或 PDF，图表画完才截取；也能复制一段带链接的文字直接发到微信。
     </td>
   </tr>
 </table>
@@ -127,18 +141,21 @@ flowchart LR
     F --> X[("SQLite 索引<br/>FTS5 · sqlite-vec · 标签")]
     X --> W["网页"]
     X --> M["MCP"]
+    A["Agent"] <-- "检索 · 发布延伸调查" --> M
+    M --> F
 ```
 
 - `fk serve` 在一个进程里运行 FastAPI 网站、后台任务和 `/mcp` 接口。
 - systemd 定时器（或 cron）调用 `fk poll`，为每个来源排队拉取新内容。
 - 每个条目在数据目录下有自己的文件夹。SQLite 索引可以随时删掉，`fk rebuild` 会从文件重建。
 - 任务按通道（网络、语音识别、大模型、向量）分开执行，带重试和退避，一个慢的 GPU 任务不会卡住整个信息流。
+- Agent 通过 MCP 发布的延伸调查也存成条目文件夹。正文里的 ```` ```mermaid ```` 图示在发布时用 Node 调 Pele 检查语法；机器上没有 Node 或没装前端依赖时跳过这一步。
 
 更多细节见 [docs/design.md](docs/design.md)。
 
 ## 快速开始
 
-需要：Python 3.12+、[uv](https://docs.astral.sh/uv/)、Node.js 20+（用于构建前端，yt-dlp 抓 YouTube 时也会用到）。
+需要：Python 3.12+、[uv](https://docs.astral.sh/uv/)、Node.js 20+（用于构建前端；yt-dlp 抓 YouTube 和检查延伸调查里的图示时也会用到）。
 
 ```bash
 git clone https://github.com/dajiba6/fk-ai-slop.git
@@ -265,7 +282,7 @@ cd frontend && npm run dev          # Vite 开发服务器，支持热更新
 npm run lint                        # oxlint
 ```
 
-后端：FastAPI、SQLite（FTS5 + sqlite-vec）、httpx、yt-dlp。前端：React 19、TanStack Query、Tailwind CSS 4、lucide 图标。
+后端：FastAPI、SQLite（FTS5 + sqlite-vec）、httpx、yt-dlp。前端：React 19、TanStack Query、Tailwind CSS 4、lucide 图标；图表用 [Bklit UI](https://ui.bklit.com)（源码在 `frontend/src/components/charts/`），示意图用 [Pele](https://pele.run)。
 
 ## 免责声明
 
