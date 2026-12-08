@@ -1,4 +1,5 @@
 import json
+import math
 import re
 
 from fkslop import config, store
@@ -20,7 +21,7 @@ PROMPT = f"""你是认真的有品位的资深编辑，为一个只给自己看�
   "topics": ["1 到 {MAX_TOPICS} 个主题"],
   "entities": ["最多 {MAX_ENTITIES} 个专有名词"]
 }}
-sections 按材料顺序，覆盖全部主要内容，一般 4 到 10 段。
+sections 按材料顺序，覆盖全部主要内容一直到结尾，段数按材料开头的「分段」要求；有时长的内容各段覆盖的时长大致相近，不要把后半段压成一两段。
 topics 只能从这份列表里原样选，按相关程度排序，只选内容主要在讲的：{"、".join(TOPICS)}。
 entities 是内容重点讨论的人名、公司、产品或作品，用最常见的写法（英文名保留英文，如 OpenAI、Claude），不收泛泛的概念词和本期作者自己。"""
 
@@ -34,7 +35,15 @@ def _clock(seconds):
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
 
 
+def _section_range(seconds):
+    """Roughly one section per 10 to 15 minutes, so long videos are not squeezed into ten."""
+    minutes = (seconds or 0) / 60
+    return max(4, int(minutes // 15)), max(10, math.ceil(minutes / 10))
+
+
 def material(meta, body, cues):
+    seconds = meta.get("duration") or (cues[-1]["end"] if cues else 0)
+    low, high = _section_range(seconds)
     if cues:
         lines, mark = [], -60
         for cue in cues:
@@ -45,7 +54,10 @@ def material(meta, body, cues):
         text = " ".join(lines)
     else:
         text = body
-    head = f"标题：{meta.get('title')}\n作者：{meta.get('author')}\n日期：{meta.get('published')}\n\n"
+    head = f"标题：{meta.get('title')}\n作者：{meta.get('author')}\n日期：{meta.get('published')}\n"
+    if cues and seconds:
+        head += f"时长：{_clock(seconds)}（{int(seconds)} 秒）\n"
+    head += f"分段：{low} 到 {high} 段\n\n"
     return head + text[:MAX_CHARS]
 
 
@@ -57,7 +69,7 @@ def call_model(content):
         response = client.post(
             config.LLM_BASE_URL.rstrip("/") + "/chat/completions",
             headers=headers,
-            json={"model": config.LLM_MODEL, "max_tokens": 4000, "response_format": {"type": "json_object"},
+            json={"model": config.LLM_MODEL, "max_tokens": 8000, "response_format": {"type": "json_object"},
                   "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": content}],
                   **config.LLM_EXTRA_BODY},
             timeout=300,
