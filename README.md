@@ -218,7 +218,7 @@ The archive is exposed as an MCP server:
 | `check_derived_article` | Validate a follow-up article without saving it |
 | `publish_derived_article` | Publish (or update) a follow-up article under the post it digs into |
 
-Follow-up articles are the only thing an agent can write. The format lives in [skills/fk-derived-article/SKILL.md](skills/fk-derived-article/SKILL.md).
+Follow-up articles are the only thing an agent can write. The format lives in [skills/fk-derived-article/SKILL.md](skills/fk-derived-article/SKILL.md). Data charts are ```` ```vis ```` JSON blocks that the site draws with [Bklit UI charts](https://ui.bklit.com) in its own palette. Flowcharts, structure and sequence diagrams are ```` ```mermaid ```` blocks drawn with [Pele](https://pele.run).
 
 Over HTTP, from a running `fk serve`:
 

@@ -26,6 +26,7 @@ import {
 } from "lucide-react"
 
 import { Avatar } from "@/components/avatar"
+import { ChartPre } from "@/components/chart-block"
 import { DerivedKicker, DerivedList } from "@/components/derived"
 import {
   AlertDialog,
@@ -346,7 +347,9 @@ function Post({ id }: { id: string }) {
   const reveal = (seconds: number) => transcriptBox.current?.reveal(seconds)
   const timeSeek = hasPlayer ? seek : paragraphs.length ? reveal : null
   const components = { a: seekLink(timeSeek), table: TableBox }
-  const bodyComponents = parent ? { a: derivedLink(parent.id), table: TableBox, img: Figure } : components
+  const bodyComponents = parent
+    ? { a: derivedLink(parent.id), table: TableBox, img: Figure, pre: ChartPre }
+    : components
   const hasTranscript = item.kind === "video"
   const sections: PageSection[] = [
     hasPlayer && (item.audio_url ? { id: "player", label: "音频", icon: Headphones } : { id: "player", label: "视频", icon: MonitorPlay }),

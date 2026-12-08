@@ -8,7 +8,9 @@ import { renderSVG } from "uqr"
 import { toast } from "sonner"
 import { FileText, Image as ImageIcon, Link2, Loader2, Share2, X } from "lucide-react"
 
+import { ChartPre } from "@/components/chart-block"
 import type { ItemDetail } from "@/lib/api"
+import { chartsSettled, countCharts } from "@/lib/vis"
 import { useShareUrl } from "@/lib/hooks"
 import { PLATFORM_LABEL, clock, niceDate } from "@/lib/format"
 import { ICON_BUTTON } from "@/lib/utils"
@@ -70,7 +72,7 @@ function ShareCard({ detail, cover, name, url }: { detail: ItemDetail; cover: bo
           <div className="mb-2 font-sans text-xs font-bold tracking-widest text-accent-brand uppercase">
             {derived ? "延伸调查" : summary ? "AI 总结" : "内容摘录"}
           </div>
-          <Markdown remarkPlugins={[remarkGfm]} components={{ a: PlainLink }}>
+          <Markdown remarkPlugins={[remarkGfm]} components={{ a: PlainLink, pre: ChartPre }}>
             {text}
           </Markdown>
         </section>
@@ -119,7 +121,7 @@ export function ShareDocument({
 
       {body.trim() && (
         <section className="prose-reading mt-10 text-[15px]">
-          <Markdown remarkPlugins={[remarkGfm]} components={{ a: PlainLink }}>
+          <Markdown remarkPlugins={[remarkGfm]} components={{ a: PlainLink, pre: ChartPre }}>
             {body}
           </Markdown>
         </section>
@@ -276,10 +278,17 @@ export function ShareButton({ detail, name }: { detail: ItemDetail; name: string
         await document.fonts.ready
         const target = node.current?.firstElementChild as HTMLElement | null
         if (!target) return
+        await chartsSettled(target, isDerived(detail) ? countCharts(detail.body) : 0)
+        if (cancelled) return
         const w = target.offsetWidth
         const h = target.offsetHeight
         const scale = Math.max(0.5, Math.min(2, MAX_SIDE / h, Math.sqrt(MAX_AREA / (w * h))))
-        const blob = await domToBlob(target, { scale, type: "image/png", backgroundColor: "#ffffff" })
+        const blob = await domToBlob(target, {
+          scale,
+          type: "image/png",
+          backgroundColor: "#ffffff",
+          filter: (el) => !(el instanceof Element && el.classList.contains("pele-zoom")),
+        })
         if (!cancelled) {
           await deliver(blob, item.title, "png")
           setOpen(false)
@@ -296,7 +305,7 @@ export function ShareButton({ detail, name }: { detail: ItemDetail; name: string
     return () => {
       cancelled = true
     }
-  }, [card, item.title])
+  }, [card, detail, item.title])
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !busy && setOpen(next)}>

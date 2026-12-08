@@ -1,9 +1,13 @@
+import json
 import re
+
+from fkslop import charts
 
 TARGET = 1200
 LIMIT = 1500
 _CJK = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]")
 _WORD = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z]+)?")
+_CHART = re.compile(r"^```(vis|mermaid)[ \t]*\n(.*?)\n```[ \t]*$", re.M | re.S)
 
 
 def size(text):
@@ -36,7 +40,19 @@ def transcript_chunks(cues):
              "text": join_cues([c["text"] for c in group])} for group in chunks]
 
 
+def _chart_caption(match):
+    if match.group(1) == "mermaid":
+        title = charts.mermaid_title(match.group(2))
+        return f"[图示] {title}" if title else ""
+    try:
+        title = json.loads(match.group(2)).get("title")
+    except (ValueError, AttributeError):
+        return ""
+    return f"[图表] {title}" if isinstance(title, str) and title else ""
+
+
 def markdown_chunks(body):
+    body = _CHART.sub(_chart_caption, body)
     sections, heading, lines = [], None, []
     for line in body.splitlines():
         match = re.match(r"^#{1,4}\s+(.*)", line)

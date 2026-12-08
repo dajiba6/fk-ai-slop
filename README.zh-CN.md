@@ -218,7 +218,7 @@ uv pip install --python ~/.local/opt/asr-venv/bin/python funasr torch torchaudio
 | `check_derived_article` | 检查一篇延伸调查，不保存 |
 | `publish_derived_article` | 发布（或更新）延伸调查，挂在原内容下面 |
 
-延伸调查是 Agent 唯一能写入的内容，格式见 [skills/fk-derived-article/SKILL.md](skills/fk-derived-article/SKILL.md)。
+延伸调查是 Agent 唯一能写入的内容，格式见 [skills/fk-derived-article/SKILL.md](skills/fk-derived-article/SKILL.md)。数据图写成 ```` ```vis ```` JSON 块，网站用 [Bklit UI 图表](https://ui.bklit.com)按站点配色渲染。流程图、结构图、时序图等写成 ```` ```mermaid ```` 块，用 [Pele](https://pele.run) 渲染。
 
 通过 HTTP 连接正在运行的 `fk serve`：
 

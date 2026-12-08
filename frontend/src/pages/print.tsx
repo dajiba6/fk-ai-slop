@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "react-router"
 import { ShareDocument } from "@/components/share"
 import { api, type ItemDetail } from "@/lib/api"
 import { useShareUrl } from "@/lib/hooks"
+import { chartsSettled, countCharts } from "@/lib/vis"
 
 /** Print layout of an item; the server loads it in headless Chromium and waits for data-print-ready. */
 export function PrintPage() {
@@ -23,7 +24,10 @@ export function PrintPage() {
         img.addEventListener("load", done)
         img.addEventListener("error", done)
       })
-    Promise.all(images.map((img) => (img.complete ? null : settled(img)))).then(() => setReady(true))
+    const charts = detail.data.item.source_id === "derived" ? countCharts(detail.data.body) : 0
+    Promise.all(images.map((img) => (img.complete ? null : settled(img))))
+      .then(() => chartsSettled(document, charts))
+      .then(() => setReady(true))
   }, [detail.data])
 
   if (detail.isError) return <p>{detail.error.message}</p>

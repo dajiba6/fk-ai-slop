@@ -104,7 +104,9 @@ fkslop/
 外部 Agent 针对某个条目（可选一段视频时间 `start` / `end`）写的调查文章，按 [`skills/fk-derived-article/SKILL.md`](../skills/fk-derived-article/SKILL.md) 的格式写（`derived_article_guide` 返回的就是这份文件）。
 
 - 存储：普通文章条目 `art-<12hex>`，`source_id: derived`（内置来源“延伸调查”），`derived_from` 指向原内容，`range` 记时间段；`subtitle` 是一句话结论，也用作卡片摘要。进首页信息流，公开可见。
-- 校验（`fkslop/derived.py`）：正文是受限 Markdown，只允许 `##` / `###`、列表、引用、表格（≤ 6 列）、带说明的图片；不允许 HTML、代码块、一级标题；链接只能是 http(s)、`#t=秒`（原视频时间点）、`/p/<id>`。不通过就不保存，逐行返回错误。
+- 校验（`fkslop/derived.py`）：正文是受限 Markdown，只允许 `##` / `###`、列表、引用、表格（≤ 6 列）、带说明的图片、```` ```vis ```` 图表块、```` ```mermaid ```` 图示块；不允许 HTML、其他代码块、一级标题；链接只能是 http(s)、`#t=秒`（原视频时间点）、`/p/<id>`。不通过就不保存，逐行返回错误。
+- 图表：```` ```vis ```` 块里是 JSON 图表配置（9 种：line、area、column、bar、pie、radar、dual-axes、funnel、sankey），`fkslop/charts.py` 按类型检查数据结构（时间格式、组数、雷达满分、桑基图不成环等）、禁止 `theme` / `style`；前端懒加载 `components/vis-chart.tsx`，转成 [Bklit UI 图表](https://ui.bklit.com)（d3 + motion，源码拷在 `frontend/src/components/charts/`，有几处本地改动：中文日期、轴标签宽度、桑基图连线画法）并用站点色板（`index.css` 里的 `--chart-*`），PDF 和分享图等图表画完再截取；搜索切块里图表只保留标题。
+- 图示：```` ```mermaid ```` 块用 [Pele](https://pele.run) 渲染（`components/mermaid-diagram.tsx`，懒加载，只注册 flowchart、sequence、state、mindmap、timeline、quadrantChart 六种类型）。`charts.check_mermaid` 检查类型、必填的 frontmatter `title`，禁止 `style` / `classDef` / `%%{init}` 等改外观的写法；语法由 `frontend/scripts/check-mermaid.mjs` 调 Pele 的 `parse()` 检查，服务器没有 Node 或没装前端依赖时跳过这一步。配色用 `index.css` 里的 `--pele-*` 变量对应站点色板；打印和分享图里不显示缩放按钮。
 - 图片：`images` 里的 base64 上传和正文里的外链图片都存到 `images/`，第一张作为封面；更新时删掉不再引用的图片。
 - 页面：原内容在 AI 总结下面列出延伸调查（时间段可点击播放），逐字稿里对应段落左侧加细线并在开头放入口；延伸调查页顶部是“延伸自”卡片，正文里的时间点跳回原视频。管理员可删除（`DELETE /api/derived/{id}`），原内容不受影响。
 

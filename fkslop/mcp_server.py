@@ -109,8 +109,8 @@ def publish_derived_article(parent_id: str, title: str, subtitle: str, body: str
     """发布一篇延伸调查，挂在原内容下面，并出现在首页。
 
     parent_id 是原内容的条目 id；start / end 是调查对应的视频时间段（秒），整期内容或文章不填。
-    subtitle 是一句话结论。body 是受限 Markdown（见 derived_article_guide）。
-    images 用于上传本地生成的图片：[{name, data(base64)}]，正文里写 ![说明](upload:name)。
+    subtitle 是一句话结论。body 是受限 Markdown（见 derived_article_guide），数据图写成 ```vis 的 JSON 图表块，流程图、结构图等写成 ```mermaid 图示块。
+    images 用于上传本地截图等图片：[{name, data(base64)}]，正文里写 ![说明](upload:name)。
     id 传已发布的延伸调查 id 表示更新它。agent 写你自己的名字。
     有错误时不保存，返回 errors；成功返回 id 和 url。
     """

@@ -9,7 +9,7 @@ import re
 import shutil
 import time
 
-from fkslop import config, db, favorites, indexer, store
+from fkslop import charts, config, db, favorites, indexer, store
 from fkslop.platforms import feeds
 from fkslop.summary import MAX_ENTITIES, MAX_TOPICS, TOPICS
 
@@ -81,15 +81,35 @@ def _check_body(body, parent, uploads, errors):
         errors.append(f"正文长度要在 {BODY_MIN} 到 {BODY_MAX} 字之间，现在是 {len(body)}")
     if not any(line.startswith("## ") for line in lines):
         errors.append("正文至少要有一个二级标题（## ）分节")
+    fences, inside = charts.blocks(lines)
+    if len(fences) > charts.CHART_LIMIT:
+        errors.append(f"图表和图示最多 {charts.CHART_LIMIT} 个，现在是 {len(fences)} 个")
+    diagrams = []
+    for number, info, source, closed in fences:
+        where = f"第 {number} 行"
+        if info not in ("vis", "mermaid") or lines[number - 1].rstrip() != f"```{info}":
+            errors.append(f"{where}：不支持代码块；只有顶格写的 ```vis 图表块和 ```mermaid 图示块可以用")
+        elif not closed:
+            errors.append(f"{where}：{'图表' if info == 'vis' else '图示'}块没有用 ``` 结束")
+        elif info == "vis":
+            errors.extend(f"{where}的图表：{problem}" for problem in charts.check(source))
+        else:
+            problems = charts.check_mermaid(source)
+            errors.extend(f"{where}的图示：{problem}" for problem in problems)
+            if not problems:
+                diagrams.append((where, source))
+    for (where, _), problem in zip(diagrams, charts.mermaid_syntax([source for _, source in diagrams])):
+        if problem:
+            errors.append(f"{where}的图示画不出来：{problem}")
     for number, line in enumerate(lines, 1):
+        if number in inside:
+            continue
         where = f"第 {number} 行"
         stripped = line.lstrip()
         if re.match(r"#\s", stripped):
             errors.append(f"{where}：不要用一级标题，文章标题放在 title 字段")
         elif re.match(r"#{4,}\s", stripped):
             errors.append(f"{where}：只能用二级（## ）和三级（### ）标题")
-        if stripped.startswith(("```", "~~~")):
-            errors.append(f"{where}：不支持代码块")
         if _TAG.search(line):
             errors.append(f"{where}：不能写 HTML 标签，只用 Markdown")
         for alt, src in _IMAGE.findall(line):

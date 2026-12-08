@@ -32,6 +32,28 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-background: var(--chart-background);
+  --color-chart-foreground: var(--chart-foreground);
+  --color-chart-foreground-muted: var(--chart-foreground-muted);
+  --color-chart-label: var(--chart-label);
+  --color-chart-line-primary: var(--chart-line-primary);
+  --color-chart-line-secondary: var(--chart-line-secondary);
+  --color-chart-crosshair: var(--chart-crosshair);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+  --color-chart-indicator-color: var(--chart-indicator-color);
+  --color-legend: var(--legend);
+  --color-legend-foreground: var(--legend-foreground);
+  --color-legend-muted: var(--legend-muted);
+  --color-legend-muted-foreground: var(--legend-muted-foreground);
+  --color-legend-track: var(--legend-track);
 }
 
 :root {
@@ -56,6 +78,39 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
+
+  /* Bklit charts; series colors follow the site palette, brand blue first. */
+  --chart-1: #3c7eeb;
+  --chart-2: #f59e0b;
+  --chart-3: #14b8a6;
+  --chart-4: #f43f5e;
+  --chart-5: #8b5cf6;
+  --chart-positive: oklch(0.696 0.17 162.48);
+  --chart-negative: oklch(0.637 0.237 25.331);
+  --chart-background: oklch(1 0 0);
+  --chart-foreground: oklch(0.205 0 0);
+  --chart-foreground-muted: oklch(0.55 0 0);
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-2);
+  --chart-crosshair: oklch(0.55 0 0);
+  --chart-grid: oklch(0.93 0 0);
+  --chart-brush-border: var(--chart-grid);
+  --chart-tooltip-background: var(--popover);
+  --chart-tooltip-foreground: var(--popover-foreground);
+  --chart-tooltip-muted: var(--muted-foreground);
+  --chart-marker-background: oklch(0.97 0 0);
+  --chart-marker-border: oklch(0.85 0 0);
+  --chart-marker-foreground: oklch(0.3 0 0);
+  --chart-label: oklch(0.52 0 0);
+  --chart-indicator-color: oklch(0.205 0 0);
+  --chart-indicator-secondary-color: oklch(0.913 0 0);
+  --chart-segment-background: oklch(0.756 0 0 / 0.06);
+  --chart-segment-line: oklch(0.5 0 0 / 0.25);
+  --legend: oklch(1 0 0);
+  --legend-foreground: oklch(0.205 0 0);
+  --legend-muted: oklch(0.97 0 0);
+  --legend-muted-foreground: oklch(0.52 0 0);
+  --legend-track: oklch(0.922 0 0);
 }
 
 @layer base {
@@ -128,6 +183,43 @@
   .prose-reading .table-box { overflow-x: auto; margin: 1.4em 0; }
   .prose-reading .table-box table { width: 100%; line-height: 1.55; }
   .prose-reading .figure { display: block; margin: 1.6em 0; }
+  .prose-reading .vis-chart { margin: 1.6em 0; font-family: var(--font-sans); line-height: 1.5; }
+  .prose-reading figure.vis-chart { border: 1px solid var(--border); border-radius: 12px; padding: 16px 12px 10px; background: var(--background); }
+  .prose-reading .vis-chart figcaption { margin: 0 4px 12px; }
+  .prose-reading .vis-title { font-size: 15px; font-weight: 600; color: var(--foreground); }
+  .prose-reading .vis-subtitle { margin-top: 2px; font-size: 13px; color: var(--muted-foreground); }
+  .prose-reading .vis-axis { margin: 4px 4px; font-size: 12px; color: var(--muted-foreground); }
+  .prose-reading .vis-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 4px 10px; padding: 0; list-style: none; font-size: 12px; color: var(--muted-foreground); }
+  .prose-reading .vis-legend li { display: flex; align-items: center; gap: 6px; margin: 0; }
+  .prose-reading .vis-legend span { width: 8px; height: 8px; border-radius: 2px; }
+  .mermaid-diagram {
+    --pele-bg: var(--background);
+    --pele-fg: var(--foreground);
+    --pele-muted: var(--muted-foreground);
+    --pele-line: oklch(0.55 0 0);
+    --pele-surface: #eef4fd;
+    --pele-surface-alt: var(--card-soft);
+    --pele-border: #9bbcf2;
+    --pele-accent: var(--chart-1);
+    --pele-font: var(--font-sans);
+    --pele-radius: 8px;
+    --pele-series-1: var(--chart-1);
+    --pele-series-2: var(--chart-2);
+    --pele-series-3: var(--chart-3);
+    --pele-series-4: var(--chart-4);
+    --pele-series-5: var(--chart-5);
+    --pele-series-6: #0ea5e9;
+    --pele-series-7: #84cc16;
+    --pele-series-8: #a8a29e;
+    --pele-zoom-top: auto;
+    --pele-zoom-bottom: 0;
+    --pele-zoom-right: 0;
+  }
+  @media print {
+    .pele-zoom { display: none !important; }
+  }
+  .prose-reading figure.mermaid-diagram { padding: 14px 12px; }
+  .mermaid-diagram svg { display: block; margin: 0 auto; }
   .prose-reading .figure img { margin: 0 auto; }
   .prose-reading .figure .caption { display: block; margin-top: 0.6em; font-family: var(--font-sans); font-size: 13px; line-height: 1.5; color: var(--muted-foreground); text-align: center; }
   @media (max-width: 640px) {
