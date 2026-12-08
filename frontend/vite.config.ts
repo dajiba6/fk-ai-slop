@@ -8,6 +8,6 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     host: '127.0.0.1',
-    proxy: { '/api': 'http://127.0.0.1:8090', '/thumb': 'http://127.0.0.1:8090' },
+    proxy: { '/api': 'http://127.0.0.1:8090', '/thumb': 'http://127.0.0.1:8090', '/img': 'http://127.0.0.1:8090' },
   },
 })
