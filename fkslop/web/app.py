@@ -197,13 +197,22 @@ def feed(request: Request, tab: str = "all", source: str = "", kind: str = "", s
 
 @app.get("/api/tags")
 def tagged_items(request: Request):
-    """Every tagged item with its topics and entities, newest first, for the tag graph."""
-    ids = [row[0] for row in db.connect().execute("SELECT DISTINCT item_id FROM item_tags")]
-    rows = sorted(retrieval.items_by_ids(ids).values(), key=lambda row: row["published_ts"] or 0, reverse=True)
+    """Every tagged item with its topics and entities, newest first, for the tag graph.
+    Derived articles bring their parent along even when it has no tags, so the graph can join the two."""
+    conn = db.connect()
+    ids = {row[0] for row in conn.execute("SELECT DISTINCT item_id FROM item_tags")}
+    parents = {}
+    for (iid,) in conn.execute("SELECT id FROM items WHERE source_id=?", (derived.SOURCE_ID,)):
+        parent = (derived.store_item(iid) or {}).get("derived_from")
+        if parent:
+            parents[iid] = parent
+    ids |= set(parents) | set(parents.values())
+    rows = sorted(retrieval.items_by_ids(list(ids)).values(), key=lambda row: row["published_ts"] or 0, reverse=True)
     tags = db.tags_for([row["id"] for row in rows])
     items = feed_items(rows, request)
     for item in items:
         item["entities"] = (tags.get(item["id"]) or {}).get("entities", [])
+        item["derived_from"] = parents.get(item["id"])
     return {"topics": list(TOPICS), "items": items}
 
 

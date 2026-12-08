@@ -298,6 +298,8 @@ export function TagGraph({
         <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
           {frame.links.map(([a, b], i) => {
             const on = lit(a.id) && lit(b.id)
+            // Item-to-item links only join a derived article to the item it was written about.
+            const derived = a.kind === "item" && b.kind === "item"
             return (
               <line
                 key={i}
@@ -305,9 +307,10 @@ export function TagGraph({
                 y1={a.y}
                 x2={b.x}
                 y2={b.y}
-                stroke={on && (neighbours || active) ? "#3c7eeb" : "#bdbdbd"}
-                strokeOpacity={on ? (neighbours || active ? 0.55 : 0.45) : 0.08}
-                strokeWidth={1 / Math.sqrt(view.k)}
+                stroke={derived ? "#3c7eeb" : on && (neighbours || active) ? "#3c7eeb" : "#bdbdbd"}
+                strokeOpacity={on ? (derived || neighbours || active ? 0.7 : 0.45) : 0.08}
+                strokeWidth={(derived ? 1.6 : 1) / Math.sqrt(view.k)}
+                strokeDasharray={derived ? `${4 / view.k} ${3 / view.k}` : undefined}
               />
             )
           })}

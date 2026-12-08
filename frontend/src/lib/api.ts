@@ -124,7 +124,7 @@ export type Overview = {
   embedded: { done: number; total: number }
 }
 
-export type TaggedItem = FeedItem & { entities: string[] }
+export type TaggedItem = FeedItem & { entities: string[]; derived_from: string | null }
 
 export type TagGraph = { topics: string[]; items: TaggedItem[] }
 

@@ -89,12 +89,16 @@ export function TagsPage() {
     if (showEntities) nodes.push(...sharedEntities.map((e): GraphNode => ({ id: entityKey(e), kind: "entity", label: e })))
     const visible = new Set(nodes.map((n) => n.id))
     const links: GraphLink[] = []
+    const present = new Set((payload?.items ?? []).map((item) => item.id))
+    const children = (payload?.items ?? []).filter((item) => item.derived_from && present.has(item.derived_from))
+    const related = new Set(children.flatMap((item) => [item.id, item.derived_from!]))
     for (const item of payload?.items ?? []) {
       const own = [...item.topics.map(topicKey), ...item.entities.map(entityKey)].filter((id) => visible.has(id))
-      if (!own.length) continue
+      if (!own.length && !related.has(item.id)) continue
       nodes.push({ id: `i:${item.id}`, kind: "item", label: item.title })
       for (const id of own) links.push({ source: `i:${item.id}`, target: id })
     }
+    for (const item of children) links.push({ source: `i:${item.id}`, target: `i:${item.derived_from}` })
     return { topicCounts, entityCounts, topics, sharedEntities, nodes, links }
   }, [payload, showEntities, keptEntities])
 
@@ -166,6 +170,7 @@ export function TagsPage() {
           <span className="inline-flex items-center gap-1"><i className="size-2.5 rounded-full bg-[#3c7eeb]" />主题</span>
           {showEntities && <span className="inline-flex items-center gap-1"><i className="size-2.5 rounded-full bg-[#a78bfa]" />人物 / 公司 / 产品</span>}
           <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-[#737373]" />内容</span>
+          <span className="inline-flex items-center gap-1"><i className="w-3.5 border-t-[1.5px] border-dashed border-[#3c7eeb]" />延伸调查</span>
         </span>
       </div>
 
