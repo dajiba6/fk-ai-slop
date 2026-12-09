@@ -8,7 +8,7 @@ import threading
 from datetime import date, timedelta
 from pathlib import Path
 
-from fkslop import config, db, favorites, indexer, platforms, store, summary
+from fkslop import config, db, favorites, hooks, indexer, platforms, store, summary
 from fkslop.platforms import feeds, media, net, xiaohongshu, youtube
 
 log = logging.getLogger("fkslop")
@@ -427,6 +427,7 @@ def handle_transcript(job):
     store.update_item(iid, **changes)
     indexer.index_item(iid)
     favorites.refresh(iid)
+    hooks.emit("transcript", iid)
 
 
 def no_subtitles(meta, job, note):
@@ -489,6 +490,7 @@ def handle_asr(job):
     store.update_item(iid, transcript="ok" if cues else "none", transcript_method="asr", transcript_note=None)
     indexer.index_item(iid)
     favorites.refresh(iid)
+    hooks.emit("transcript", iid)
     if cues:
         resume_failed_summary(iid)
 
@@ -508,6 +510,7 @@ def handle_article(job):
     store.write_item(meta, body)
     indexer.index_item(iid)
     favorites.refresh(iid)
+    hooks.emit("body", iid)
 
 
 def handle_thumb(job):
@@ -530,6 +533,7 @@ def handle_summary(job):
     summary.summarize(job["target"])
     indexer.refresh_row(job["target"])
     favorites.refresh(job["target"])
+    hooks.emit("summary", job["target"])
 
 
 HANDLERS = {"poll": handle_poll, "transcript": handle_transcript, "asr": handle_asr, "article": handle_article,

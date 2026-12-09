@@ -24,9 +24,29 @@ items/<platform>/<native_id>/
 index.sqlite3                     派生：元数据、FTS5(trigram)、sqlite-vec、任务队列
 favorites/<日期>_<作者>_<标题>_<条目 ID>.md
                                   派生：收藏条目的完整 Markdown（YAML 头 + AI 总结 + 简介/正文 + 带时间点链接的逐字稿），给 agent 当上下文
+hooks.yaml                        可选：哪些事件跑哪些命令
+hooks/                            可选：放自己的脚本。hooks.yaml 和 hooks/ 都不进仓库
 ```
 
 收藏导出：收藏 / 取消收藏时写入或删除对应文件，逐字稿、转写、正文、总结更新后重写；`favorited_at` 记首次导出时间并在重写时保留。`fk favorites` 按 `state.json` 整体重建。MCP 的 `search` / `list_items` 支持 `favorites_only`。
+
+事件钩子：按钮和后台任务只报事件名，跑不跑由 `hooks.yaml` 决定。配置项叫 `events`：不带引号的 `on` 在 YAML 里是布尔值，写上去也不会匹配。文件不存在就什么都不做。`enabled: false` 留着这条配置但不执行，用来临时关掉某个脚本。命令在后台跑，失败只记日志。传给脚本的环境只有 `PATH`、`HOME` 这些基本变量、`FK_DATA_DIR`、`FK_PUBLIC_URL`，以及该条目自己的 `env`，不带进程里的 API 密钥。标准输入是一条 JSON：`event`、`on`（开关类才有）、`favorite`、`id`、`title`、`author`、`subtitle`、`url`、`site_url`、`published`、`kind`、`platform`、`topics`、`entities`，以及 `summary_path`、`transcript_path`、`item_dir`。脚本自己去读文件。
+
+会报的事件：`read`、`later`、`favorite`、`useless`（`on` 为 true 或 false；收藏会清掉「没用」，「没用」会清掉收藏和稍后看，这些连带变化各自再报一次）、`summary`（总结写好）、`transcript`（逐字稿写好）、`body`（文章正文抓到，或延伸调查发布、更新）、`delete`（延伸调查删掉；内容在删除前记下来，脚本跑的时候文件可能已经不在了）。
+
+```yaml
+- name: notes
+  events: [favorite, summary, transcript, body, delete]
+  enabled: true
+  run: /path/to/media-archive/hooks/your-script.py
+  env:
+    CLIP_DIR: /path/to/your/vault/Clippings
+
+- name: paused
+  events: useless
+  enabled: false
+  run: /path/to/other-script.sh
+```
 
 条目 ID：`yt-<id>`、`bili-<BV>`、`xhs-<笔记 ID>`、`art-<url 哈希>`。删除来源只在 `sources.yaml` 标 `removed: true`：停止抓取、不进首页，内容与检索保留。
 
@@ -48,6 +68,7 @@ fkslop/
   db.py / indexer.py / search.py / chunking.py   派生索引、切块与检索
   summary.py         调用大模型生成总结
   favorites.py       收藏导出 Markdown
+  hooks.py           按数据目录里的 hooks.yaml 跑外部命令
   asr_worker.py      在语音识别 venv 里运行的 SenseVoice 脚本
   mcp_server.py / web/app.py / cli.py
 ```

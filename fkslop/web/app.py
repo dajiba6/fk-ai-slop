@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
-from fkslop import chunking, config, db, derived, favorites, pipeline, store, worker
+from fkslop import chunking, config, db, derived, favorites, hooks, pipeline, store, worker
 from fkslop import search as retrieval
 from fkslop.mcp_server import server as mcp_server
 from fkslop.summary import TOPICS
@@ -370,16 +370,29 @@ def set_flag(request: Request, iid: str, flag: str, payload: Flag):
     require_admin(request)
     if flag not in ("read", "later", "favorite", "useless"):
         raise HTTPException(400)
-    store.set_flag(iid, flag, payload.on)
+    def is_on(name):
+        return iid in set(store.load_state().get(name) or [])
+
+    changed = []
+
+    def turn(name, on):
+        if is_on(name) == on:
+            return
+        store.set_flag(iid, name, on)
+        changed.append((name, on))
+
+    turn(flag, payload.on)
     if flag == "favorite" and payload.on:
-        store.set_flag(iid, "useless", False)
+        turn("useless", False)
     if flag == "useless" and payload.on:
-        store.set_flag(iid, "favorite", False)
-        store.set_flag(iid, "later", False)
+        turn("favorite", False)
+        turn("later", False)
         store.watch_summary(iid, False)
         pipeline.shelve(iid)
     if flag in ("favorite", "useless"):
         favorites.refresh(iid)
+    for name, on in changed:
+        hooks.emit(name, iid, on=on)
     return {"on": payload.on}
 
 

@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 .env
 frontend/public/MP_verify_*.txt
+
+# Personal hook config and scripts. The real copies live in the data directory.
+/hooks.yaml
+/hooks/

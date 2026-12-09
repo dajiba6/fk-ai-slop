@@ -9,7 +9,7 @@ import re
 import shutil
 import time
 
-from fkslop import charts, config, db, favorites, indexer, store
+from fkslop import charts, config, db, favorites, hooks, indexer, store
 from fkslop.platforms import feeds
 from fkslop.summary import MAX_ENTITIES, MAX_TOPICS, TOPICS
 
@@ -265,6 +265,7 @@ def publish(parent_id, title, subtitle, body, start=None, end=None, images=None,
     store.write_item(meta, body)
     indexer.index_item(iid)
     favorites.refresh(iid)
+    hooks.emit("body", iid)
     return {**result, "id": iid, "url": url}
 
 
@@ -272,9 +273,12 @@ def delete(iid):
     meta = store_item(iid)
     if not is_derived(meta):
         raise ValueError("只能删除延伸调查")
+    shot = hooks.capture(iid, "delete") if hooks.matching("delete") else None
     shutil.rmtree(store.item_dir(iid), ignore_errors=True)
     db.delete_item(iid)
     favorites.refresh(iid)
+    if shot:
+        hooks.emit("delete", iid, snapshot=shot)
 
 
 def children(parent_id):
