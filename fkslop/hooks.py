@@ -23,6 +23,7 @@ import os
 import shlex
 import subprocess
 import threading
+import time
 
 import yaml
 
@@ -140,6 +141,9 @@ def _env(entry):
 
 def deliver(entry, payload):
     name = entry.get("name") or entry.get("run")
+    event, iid = payload.get("event"), payload.get("id")
+    log.info("hook %s 触发 %s %s", name, event, iid)
+    started = time.time()
     try:
         result = subprocess.run(
             _argv(entry["run"]),
@@ -156,22 +160,25 @@ def deliver(entry, payload):
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or b"").decode("utf-8", "replace").strip()
         log.warning("hook %s 退出 %s：%s", name, result.returncode, detail[:300])
+        return
+    log.info("hook %s 完成 %s %s（%.1fs）", name, event, iid, time.time() - started)
 
 
 def emit(event, iid, on=None, snapshot=None):
-    """Run matching commands in the background. `snapshot` is for events fired after the files are gone."""
+    """Run matching commands in the background. Returns their names. `snapshot` is for events fired after the files are gone."""
     try:
         entries = matching(event)
         if not entries:
-            return
+            return []
         if snapshot is None:
             payload = capture(iid, event, on)
         else:
             payload = {**snapshot, "event": event, "on": on}
         if not payload:
-            return
+            return []
     except Exception:
         log.exception("hook %s %s 准备失败", event, iid)
-        return
+        return []
     for entry in entries:
         threading.Thread(target=deliver, args=(entry, payload), name=f"hook-{event}", daemon=True).start()
+    return [str(entry.get("name") or entry.get("run")) for entry in entries]

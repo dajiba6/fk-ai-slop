@@ -207,7 +207,7 @@ function Post({ id }: { id: string }) {
 
   const flag = useMutation({
     mutationFn: ({ name, on }: { name: "read" | "later" | "favorite" | "useless"; on: boolean }) =>
-      api.post(`/api/items/${id}/flags/${name}`, { on }),
+      api.post<{ on: boolean; hooks: string[] }>(`/api/items/${id}/flags/${name}`, { on }),
     onMutate: async ({ name, on }) => {
       await client.cancelQueries({ queryKey: ["item", id] })
       const previous = client.getQueryData<ItemDetail>(["item", id])
@@ -216,8 +216,9 @@ function Post({ id }: { id: string }) {
       client.setQueryData<ItemDetail>(["item", id], (old) => (old ? { ...old, ...exclusive, [name]: on } : old))
       return { previous }
     },
-    onSuccess: (_, { name, on }) => {
+    onSuccess: (data, { name, on }) => {
       client.invalidateQueries({ queryKey: ["/api/feed"] })
+      if (data.hooks.length) toast.success(`已触发 ${data.hooks.join("、")}`)
       if (name === "useless" && on) {
         refresh()
         client.invalidateQueries({ queryKey: ["summaries"] })
@@ -235,13 +236,13 @@ function Post({ id }: { id: string }) {
     onError: (error) => toast.error(error.message),
   })
   const remove = useMutation({
-    mutationFn: () => api.delete(`/api/derived/${id}`),
-    onSuccess: () => {
+    mutationFn: () => api.delete<{ ok: boolean; hooks: string[] }>(`/api/derived/${id}`),
+    onSuccess: (data) => {
       const parent = client.getQueryData<ItemDetail>(["item", id])?.derived_from?.id
       client.removeQueries({ queryKey: ["item", id] })
       client.invalidateQueries({ queryKey: ["/api/feed"] })
       if (parent) client.invalidateQueries({ queryKey: ["item", parent] })
-      toast.success("已删除")
+      toast.success(data.hooks.length ? `已删除，已触发 ${data.hooks.join("、")}` : "已删除")
       navigate(parent ? `/p/${parent}` : "/", { replace: true })
     },
     onError: (error) => toast.error(error.message),

@@ -30,7 +30,7 @@ hooks/                            可选：放自己的脚本。hooks.yaml 和 h
 
 收藏导出：收藏 / 取消收藏时写入或删除对应文件，逐字稿、转写、正文、总结更新后重写；`favorited_at` 记首次导出时间并在重写时保留。`fk favorites` 按 `state.json` 整体重建。MCP 的 `search` / `list_items` 支持 `favorites_only`。
 
-事件钩子：按钮和后台任务只报事件名，跑不跑由 `hooks.yaml` 决定。配置项叫 `events`：不带引号的 `on` 在 YAML 里是布尔值，写上去也不会匹配。文件不存在就什么都不做。`enabled: false` 留着这条配置但不执行，用来临时关掉某个脚本。命令在后台跑，失败只记日志。传给脚本的环境只有 `PATH`、`HOME` 这些基本变量、`FK_DATA_DIR`、`FK_PUBLIC_URL`，以及该条目自己的 `env`，不带进程里的 API 密钥。标准输入是一条 JSON：`event`、`on`（开关类才有）、`favorite`、`id`、`title`、`author`、`subtitle`、`url`、`site_url`、`published`、`kind`、`platform`、`topics`、`entities`，以及 `summary_path`、`transcript_path`、`item_dir`。脚本自己去读文件。
+事件钩子：按钮和后台任务只报事件名，跑不跑由 `hooks.yaml` 决定。配置项叫 `events`：不带引号的 `on` 在 YAML 里是布尔值，写上去也不会匹配。文件不存在就什么都不做。`enabled: false` 留着这条配置但不执行，用来临时关掉某个脚本。命令在后台跑。触发和完成记在服务日志里，失败也记。网页上这次操作真正跑了钩子时，会提示钩子的名字。传给脚本的环境只有 `PATH`、`HOME` 这些基本变量、`FK_DATA_DIR`、`FK_PUBLIC_URL`，以及该条目自己的 `env`，不带进程里的 API 密钥。标准输入是一条 JSON：`event`、`on`（开关类才有）、`favorite`、`id`、`title`、`author`、`subtitle`、`url`、`site_url`、`published`、`kind`、`platform`、`topics`、`entities`，以及 `summary_path`、`transcript_path`、`item_dir`。脚本自己去读文件。
 
 会报的事件：`read`、`later`、`favorite`、`useless`（`on` 为 true 或 false；收藏会清掉「没用」，「没用」会清掉收藏和稍后看，这些连带变化各自再报一次）、`summary`（总结写好）、`transcript`（逐字稿写好）、`body`（文章正文抓到，或延伸调查发布、更新）、`delete`（延伸调查删掉；内容在删除前记下来，脚本跑的时候文件可能已经不在了）。
 

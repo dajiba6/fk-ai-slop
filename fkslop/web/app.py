@@ -391,9 +391,12 @@ def set_flag(request: Request, iid: str, flag: str, payload: Flag):
         pipeline.shelve(iid)
     if flag in ("favorite", "useless"):
         favorites.refresh(iid)
+    fired = []
     for name, on in changed:
-        hooks.emit(name, iid, on=on)
-    return {"on": payload.on}
+        for hook_name in hooks.emit(name, iid, on=on):
+            if hook_name not in fired:
+                fired.append(hook_name)
+    return {"on": payload.on, "hooks": fired}
 
 
 @app.post("/api/items/{iid}/transcribe")
@@ -641,10 +644,10 @@ def admin_submit(request: Request, payload: Url):
 def admin_delete_derived(request: Request, iid: str):
     require_admin(request)
     try:
-        derived.delete(iid)
+        fired = derived.delete(iid)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
-    return {"ok": True}
+    return {"ok": True, "hooks": fired}
 
 
 @app.post("/api/admin/poll")

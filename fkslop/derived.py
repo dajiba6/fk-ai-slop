@@ -277,8 +277,7 @@ def delete(iid):
     shutil.rmtree(store.item_dir(iid), ignore_errors=True)
     db.delete_item(iid)
     favorites.refresh(iid)
-    if shot:
-        hooks.emit("delete", iid, snapshot=shot)
+    return hooks.emit("delete", iid, snapshot=shot) if shot else []
 
 
 def children(parent_id):
