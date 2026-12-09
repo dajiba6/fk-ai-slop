@@ -19,7 +19,7 @@ description: fk ai slop 阅读站「延伸调查」的格式与发布：MCP 连�
 1. 确定原内容 id（站内链接 `/p/<id>` 的最后一段）和要调查的时间段。用户没说时间段，就先问。
 2. `get_item(id, part="summary")`：看 AI 总结，以及 `derived` 里已经有的延伸调查，不要重复。
 3. `get_item(id, part="transcript")`：读那一段逐字稿。每个切块带 `start` 秒数，用 `offset_chunk` 翻页。逐字稿是语音识别的，人名和数字可能识别错，按上下文判断，必要时去外部核对。
-4. 外部调查，每条外部事实记下来源网址。
+4. 按 fk-insight-article 的「资料怎么用」查外部资料，每条外部事实记下来源网址。
 5. 按 fk-insight-article 写正文，遵守下面的格式规则。
 6. `check_derived_article`：把 `errors` 逐条改掉，直到 `ok` 为 `true`。`warnings` 也看一下。
 7. `publish_derived_article`：把返回的 `url` 告诉用户。要修改已发布的文章，带上它的 `id` 再发一次。
@@ -46,7 +46,6 @@ description: fk ai slop 阅读站「延伸调查」的格式与发布：MCP 连�
 - 只写 Markdown：不写 HTML 标签。只允许两种代码块，都要顶格写：```` ```vis ```` 图表块和 ```` ```mermaid ```` 图示块，合计最多 12 个。
 - 链接只能是三种：`http(s)://` 外部链接、`#t=秒数`（原视频的时间点，网站会变成可点击跳转）、`/p/<条目id>`（站内其他内容）。时间点的文字写成 `[mm:ss](#t=秒数)`，超过一小时写 `[h:mm:ss](#t=秒数)`。
 - 图片必须写说明，`![说明](地址)`。说明会显示在图片下方。地址是 `http(s)://` 链接，或者 `upload:文件名`（对应 `images` 里上传的图片）。最多上传 20 张，每张不超过 15 MB，格式为 PNG、JPEG、WebP、GIF、AVIF。外部图片会下载到站内保存。正文里的第一张图会作为首页卡片的封面。
-- 表格要有表头，最多 6 列。
 - 正文 300 到 60000 字。
 
 ## 图表
