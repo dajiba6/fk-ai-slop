@@ -18,7 +18,7 @@ export function Row({
   dim?: boolean
 }) {
   return (
-    <Link to={to} className={`flex gap-6 border-b py-6 ${dim ? "opacity-60 hover:opacity-90" : ""}`}>
+    <Link to={to} className={`flex gap-6 border-b py-6 ${dim ? "opacity-60" : ""}`}>
       <div className="min-w-0 flex-1">
         <div className="text-lg leading-snug font-bold">{title}</div>
         {text && <div className="mt-1.5 line-clamp-3 text-[15px] leading-relaxed text-foreground/70">{text}</div>}

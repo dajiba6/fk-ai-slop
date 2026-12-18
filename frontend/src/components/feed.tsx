@@ -96,7 +96,7 @@ function Card({ item, admin, status }: { item: FeedItem; admin: boolean; status?
       to={`/p/${item.id}`}
       className={cn(
         "relative flex flex-col overflow-hidden rounded-xl bg-card-soft text-foreground transition hover:bg-[#efefef]",
-        item.read && "[&>*:not([data-read-mark])]:opacity-55 hover:[&>*:not([data-read-mark])]:opacity-85",
+        item.read && "[&>*:not([data-read-mark])]:opacity-55",
       )}
     >
       {item.read && (

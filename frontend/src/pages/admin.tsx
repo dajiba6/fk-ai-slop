@@ -129,17 +129,17 @@ function ShortsToggle({ source, onDone }: { source: Source; onDone: () => void }
     },
     onError: (error) => toast.error(error.message),
   })
-  if (source.platform !== "youtube" || source.tracked === false) return null
+  if (source.platform !== "youtube" || source.tracked === false) {
+    return <span className="text-muted-foreground">—</span>
+  }
   return (
-    <label className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-      <input
-        type="checkbox"
-        checked={!!source.exclude_shorts}
-        disabled={save.isPending || source.removed}
-        onChange={(event) => save.mutate(event.target.checked)}
-      />
-      跳过 Shorts
-    </label>
+    <input
+      type="checkbox"
+      aria-label="跳过 Shorts"
+      checked={!!source.exclude_shorts}
+      disabled={save.isPending || source.removed}
+      onChange={(event) => save.mutate(event.target.checked)}
+    />
   )
 }
 
@@ -302,10 +302,9 @@ function Dashboard() {
             <TableHead>名称</TableHead>
             <TableHead>平台</TableHead>
             <TableHead className="text-right">条目</TableHead>
-            <TableHead className="text-right">有逐字稿</TableHead>
-            <TableHead className="text-right">没用</TableHead>
             <TableHead>起始日期</TableHead>
             <TableHead>上次抓取</TableHead>
+            <TableHead className="text-right">跳过 Shorts</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -316,7 +315,6 @@ function Dashboard() {
                 <Link to={`/s/${source.id}`} className="font-medium hover:underline">{source.name}</Link>
                 {source.tracked === false && <Badge variant="outline" className="ml-2">仅此条</Badge>}
                 {source.removed && <Badge variant="outline" className="ml-2">已移除</Badge>}
-                <ShortsToggle source={source} onDone={refresh} />
                 {source.last_error && (
                   <div className="mt-1 truncate text-xs text-destructive" title={source.last_error}>
                     {source.last_error}
@@ -329,18 +327,13 @@ function Dashboard() {
                   <Loader2 className="inline size-4 animate-spin text-muted-foreground" aria-label="正在抓取" />
                 ) : source.items}
               </TableCell>
-              <TableCell className="text-right tabular-nums">{source.transcripts}</TableCell>
-              <TableCell className="text-right tabular-nums">
-                {source.useless ? (
-                  <Link to={`/?tab=useless&source=${source.id}`} className="hover:underline">{source.useless}</Link>
-                ) : (
-                  <span className="text-muted-foreground">0</span>
-                )}
-              </TableCell>
               <TableCell>
                 <SinceCell key={source.since ?? ""} source={source} onDone={refresh} />
               </TableCell>
               <TableCell className="text-muted-foreground">{niceDate(source.last_polled) || "—"}</TableCell>
+              <TableCell className="text-right">
+                <ShortsToggle source={source} onDone={refresh} />
+              </TableCell>
               <TableCell className="text-right">
                 <SourceActions source={source} onDone={refresh} />
               </TableCell>
@@ -348,7 +341,7 @@ function Dashboard() {
           ))}
           {data && data.sources.length === 0 && (
             <TableRow>
-              <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">还没有来源。</TableCell>
+              <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">还没有来源。</TableCell>
             </TableRow>
           )}
         </TableBody>
