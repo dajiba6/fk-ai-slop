@@ -119,6 +119,30 @@ function UrlForm({
   )
 }
 
+function ShortsToggle({ source, onDone }: { source: Source; onDone: () => void }) {
+  const save = useMutation({
+    mutationFn: (excludeShorts: boolean) =>
+      api.post(`/api/admin/sources/${source.id}/exclude-shorts`, { exclude_shorts: excludeShorts }),
+    onSuccess: (_data, excludeShorts) => {
+      toast.success(excludeShorts ? "之后的抓取会跳过 Shorts" : "之后的抓取会包含 Shorts")
+      onDone()
+    },
+    onError: (error) => toast.error(error.message),
+  })
+  if (source.platform !== "youtube" || source.tracked === false) return null
+  return (
+    <label className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+      <input
+        type="checkbox"
+        checked={!!source.exclude_shorts}
+        disabled={save.isPending || source.removed}
+        onChange={(event) => save.mutate(event.target.checked)}
+      />
+      跳过 Shorts
+    </label>
+  )
+}
+
 function SinceCell({ source, onDone }: { source: Source & { since?: string | null }; onDone: () => void }) {
   const saved = source.since ?? ""
   const [value, setValue] = useState(saved)
@@ -130,6 +154,9 @@ function SinceCell({ source, onDone }: { source: Source & { since?: string | nul
     },
     onError: (error) => toast.error(error.message),
   })
+  if (source.tracked === false) {
+    return <span className="text-xs text-muted-foreground">不跟新内容</span>
+  }
   return (
     <div className="flex items-center gap-1.5">
       <Input
@@ -202,6 +229,7 @@ function Dashboard() {
   })
 
   const [since, setSince] = useState(`${new Date().getFullYear()}-01-01`)
+  const [skipShorts, setSkipShorts] = useState(false)
 
   const data = overview.data
   const jobKinds = [...new Set((data?.jobs ?? []).map((j) => j.kind))]
@@ -228,7 +256,7 @@ function Dashboard() {
           placeholder="频道 / UP 主空间 / 小红书分享链接 / 苹果播客节目页 / RSS 地址"
           hint="YouTube 频道、B 站 UP 主空间、小红书博主（贴他任意一条笔记或主页的分享链接）、苹果播客节目页或 RSS。苹果登记的订阅地址打不开时，改用苹果的节目接口。首次只回填起始日期之后的内容（最多 1000 条），小红书只收主页首屏的笔记链接。"
           submit={async (url) => {
-            const source = await api.post<Source>("/api/admin/sources", { url, since })
+            const source = await api.post<Source>("/api/admin/sources", { url, since, exclude_shorts: skipShorts })
             toast.success(`已添加「${source.name}」，正在抓取`)
             refresh()
           }}
@@ -243,11 +271,19 @@ function Dashboard() {
             />
             {since ? "" : "（不限，回填全部历史）"}
           </label>
+          <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={skipShorts}
+              onChange={(event) => setSkipShorts(event.target.checked)}
+            />
+            跳过 Shorts（只对 YouTube 生效）
+          </label>
         </UrlForm>
         <UrlForm
           label="投递单条链接"
           placeholder="视频、小红书笔记或文章链接"
-          hint="单个视频、小红书笔记或文章。频道、主页和苹果播客节目页会当作来源添加。"
+          hint="单个视频、小红书笔记或文章。作者会出现在首页的博主筛选和来源列表里，但不会跟着抓他的主页。频道、主页和苹果播客节目页会当作来源添加。"
           submit={async (url) => {
             const result = await api.post<{ item?: string; source?: Source }>("/api/admin/submit", { url })
             if (result.item) {
@@ -276,9 +312,11 @@ function Dashboard() {
         <TableBody>
           {activeFirst(data?.sources ?? []).map((source) => (
             <TableRow key={source.id} className={source.removed ? "opacity-50" : undefined}>
-              <TableCell className="max-w-64">
+              <TableCell className="max-w-64 whitespace-normal">
                 <Link to={`/s/${source.id}`} className="font-medium hover:underline">{source.name}</Link>
+                {source.tracked === false && <Badge variant="outline" className="ml-2">仅此条</Badge>}
                 {source.removed && <Badge variant="outline" className="ml-2">已移除</Badge>}
+                <ShortsToggle source={source} onDone={refresh} />
                 {source.last_error && (
                   <div className="mt-1 truncate text-xs text-destructive" title={source.last_error}>
                     {source.last_error}

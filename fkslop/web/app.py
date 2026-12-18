@@ -80,7 +80,10 @@ def public_base(request):
 
 
 def public_source(source):
-    return {k: source.get(k) for k in ("id", "platform", "name", "url", "removed", "last_polled")}
+    data = {k: source.get(k) for k in ("id", "platform", "name", "url", "removed", "last_polled", "tracked")}
+    if source.get("platform") == "youtube":
+        data["exclude_shorts"] = bool(source.get("exclude_shorts"))
+    return data
 
 
 def reading_state(request):
@@ -518,6 +521,11 @@ class Since(BaseModel):
 
 class NewSource(Url, Since):
     since: str | None = None
+    exclude_shorts: bool = False
+
+
+class ExcludeShorts(BaseModel):
+    exclude_shorts: bool
 
 
 @app.get("/api/admin/me")
@@ -599,9 +607,24 @@ def admin_overview(request: Request):
 def admin_add_source(request: Request, payload: NewSource):
     require_admin(request)
     try:
-        return public_source(pipeline.add_source(payload.url, payload.since))
+        return public_source(pipeline.add_source(payload.url, payload.since, payload.exclude_shorts))
     except Exception as exc:
         raise HTTPException(400, f"添加失败：{str(exc)[:200]}")
+
+
+@app.post("/api/admin/sources/{source_id}/exclude-shorts")
+def admin_exclude_shorts(request: Request, source_id: str, payload: ExcludeShorts):
+    require_admin(request)
+    source = store.get_source(source_id)
+    if source is None:
+        raise HTTPException(404)
+    if source.get("platform") != "youtube":
+        raise HTTPException(400, "只有 YouTube 频道可以跳过 Shorts")
+    changed = bool(source.get("exclude_shorts")) != payload.exclude_shorts
+    store.update_source(source_id, exclude_shorts=payload.exclude_shorts)
+    if changed and not source.get("removed") and source.get("tracked", True):
+        db.enqueue("poll", source_id, priority=pipeline.PRIO_SOURCE)
+    return {"ok": True}
 
 
 @app.post("/api/admin/sources/{source_id}/since")
@@ -624,7 +647,9 @@ def admin_remove_source(request: Request, source_id: str):
 def admin_restore_source(request: Request, source_id: str):
     require_admin(request)
     store.update_source(source_id, removed=False)
-    db.enqueue("poll", source_id, priority=pipeline.PRIO_SOURCE)
+    source = store.get_source(source_id)
+    if source and source.get("tracked", True):
+        db.enqueue("poll", source_id, priority=pipeline.PRIO_SOURCE)
     return {"ok": True}
 
 

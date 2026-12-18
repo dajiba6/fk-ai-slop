@@ -38,12 +38,13 @@ def resolve(url):
 
 def poll(source, backfill):
     member = _keeps_members(source)
+    exclude_shorts = bool(source.get("exclude_shorts"))
     if backfill:
-        entries = channel_backfill(source["channel_id"], config.POLL_BACKFILL)
+        entries = channel_backfill(source["channel_id"], config.POLL_BACKFILL, exclude_shorts=exclude_shorts)
         if not member:
             entries = [entry for entry in entries if not entry.get("members_only")]
         return entries
-    return channel_recent(source["channel_id"], members=member)
+    return channel_recent(source["channel_id"], members=member, exclude_shorts=exclude_shorts)
 
 
 def thumbnail(vid):
@@ -99,9 +100,10 @@ def published(vid, short=False):
     return moment.astimezone(timezone.utc).replace(microsecond=0).isoformat() if moment.tzinfo else None
 
 
-def channel_backfill(channel_id, limit):
+def channel_backfill(channel_id, limit, exclude_shorts=False):
     seen, entries = set(), []
-    for tab in ("videos", "shorts", "streams"):
+    tabs = ("videos", "streams") if exclude_shorts else ("videos", "shorts", "streams")
+    for tab in tabs:
         for entry in channel_tab(channel_id, tab, limit):
             if entry["native_id"] not in seen:
                 seen.add(entry["native_id"])
@@ -270,9 +272,17 @@ def _fetch_member_channels():
     return member_labels(response.json())
 
 
-def channel_recent(channel_id, members=True):
+def _uploads_feed(channel_id, exclude_shorts):
+    """UULF is YouTube's long-form uploads playlist. The channel feed mixes Shorts in, and their links
+    are ordinary watch URLs, so a later "/shorts/" check does not catch them."""
+    if exclude_shorts and channel_id.startswith("UC"):
+        return f"https://www.youtube.com/feeds/videos.xml?playlist_id=UULF{channel_id[2:]}"
+    return f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
+
+
+def channel_recent(channel_id, members=True, exclude_shorts=False):
     with http_client(PLATFORM) as client:
-        response = client.get(f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}")
+        response = client.get(_uploads_feed(channel_id, exclude_shorts))
         response.raise_for_status()
     feed = feedparser.parse(response.content)
     out = []
@@ -290,9 +300,10 @@ def channel_recent(channel_id, members=True):
             "description": (entry.get("media_description") or entry.get("summary") or "").strip(),
         })
     # The RSS feed leaves out members-only uploads. Only look for them on channels this account belongs to.
-    if not members:
-        return out
-    seen = {e["native_id"] for e in out}
-    for tab in ("videos", "streams"):
-        out += [e for e in channel_tab(channel_id, tab, 30) if e["members_only"] and e["native_id"] not in seen]
+    if members:
+        seen = {e["native_id"] for e in out}
+        for tab in ("videos", "streams"):
+            out += [e for e in channel_tab(channel_id, tab, 30) if e["members_only"] and e["native_id"] not in seen]
+    if exclude_shorts:
+        out = [entry for entry in out if entry.get("format") != "short"]
     return out

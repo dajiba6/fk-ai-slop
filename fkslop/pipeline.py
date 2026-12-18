@@ -49,8 +49,9 @@ def default_since():
     return f"{date.today().year}-01-01"
 
 
-def add_source(url, since=None):
-    """since: YYYY-MM-DD; older posts are never fetched. Defaults to January 1 of this year, "" means no limit."""
+def add_source(url, since=None, exclude_shorts=False):
+    """since: YYYY-MM-DD; older posts are never fetched. Defaults to January 1 of this year, "" means no limit.
+    exclude_shorts applies to YouTube channels: later polls and the first backfill skip Shorts."""
     kind, url = platforms.classify(url)
     module = platforms.SOURCE_KINDS.get(kind)
     if module is None:
@@ -58,8 +59,20 @@ def add_source(url, since=None):
     source = module.resolve(url)
     sources = store.load_sources()
     existing = next((s for s in sources if s["id"] == source["id"]), None)
+    if kind == "youtube_channel":
+        source["exclude_shorts"] = bool(exclude_shorts)
     if existing:
         existing["removed"] = False
+        if kind == "youtube_channel":
+            existing["exclude_shorts"] = bool(exclude_shorts)
+        # A one-off submission only pins the name. Adding the creator as a source starts following them.
+        if existing.get("tracked") is False:
+            existing["tracked"] = True
+            existing["since"] = default_since() if since is None else since or None
+            existing["backfilled_at"] = None
+            for key in ("name", "url", "xsec_token", "handle", "user_id", "channel_id", "mid"):
+                if source.get(key):
+                    existing[key] = source[key]
     else:
         source.update(added_at=store.now_iso(), removed=False, since=default_since() if since is None else since or None)
         sources.append(source)
@@ -70,8 +83,10 @@ def add_source(url, since=None):
 
 def set_since(source_id, since):
     """Change the start date and backfill again; posts already fetched are kept."""
+    source = store.get_source(source_id)
     store.update_source(source_id, since=since or None, backfilled_at=None)
-    db.enqueue("poll", source_id, priority=PRIO_SOURCE)
+    if source is None or source.get("tracked", True):
+        db.enqueue("poll", source_id, priority=PRIO_SOURCE)
 
 
 def exact_date(platform, entry):
@@ -149,10 +164,22 @@ def remove_source(source_id):
 def poll_all():
     count = 0
     for source in store.load_sources():
-        if not source.get("removed"):
+        if not source.get("removed") and source.get("tracked", True):
             db.enqueue("poll", source["id"], priority=PRIO_SOURCE)
             count += 1
     return count
+
+
+def pin_source(source):
+    """Remember a creator from one submitted link, without subscribing to the rest of their feed."""
+    sources = store.load_sources()
+    existing = next((s for s in sources if s["id"] == source["id"]), None)
+    if existing:
+        return existing
+    source.update(added_at=store.now_iso(), removed=False, tracked=False)
+    sources.append(source)
+    store.save_sources(sources)
+    return source
 
 
 def submit_url(url):
@@ -164,15 +191,19 @@ def submit_url(url):
         return {"source": add_source(url)}
     if kind == "xhs_note":
         note = xiaohongshu.note(url)
-        source_id = f"xhs-{note['user_id']}"
-        return {"item": create_note(note, source_id if store.get_source(source_id) else "manual", backfill=False)}
+        source_id = f"xhs-{note['user_id']}" if note.get("user_id") else "manual"
+        if source_id != "manual" and store.get_source(source_id) is None:
+            pin_source({
+                "id": source_id, "platform": "xiaohongshu", "user_id": note["user_id"],
+                "xsec_token": note.get("xsec_token"),
+                "url": f"https://www.xiaohongshu.com/user/profile/{note['user_id']}",
+                "name": note.get("author") or note["user_id"],
+            })
+        return {"item": create_note(note, source_id, backfill=False)}
     if kind in ("youtube_video", "bilibili_video"):
         platform = kind.split("_")[0]
         info = media.video_metadata(url, platform)
-        prefix = "yt" if platform == "youtube" else "bili"
-        source_id = f"{prefix}-{info.get('channel_id')}"
-        if not store.get_source(source_id):
-            source_id = "manual"
+        source_id = _pin_video_creator(platform, info)
         iid = create_video(platform, info, source_id, backfill=False, priority=PRIO_MANUAL)
         return {"item": iid}
     article = feeds.fetch_article(url)
@@ -357,9 +388,33 @@ def requeue_unfinished(meta):
 
 # ---------- job handlers ----------
 
+def _pin_video_creator(platform, info):
+    """A one-off video still names its channel, so the creator shows up in the filter."""
+    if platform == "youtube" and info.get("channel_id"):
+        channel_id = info["channel_id"]
+        source_id = f"yt-{channel_id}"
+        fields = {
+            "platform": "youtube", "channel_id": channel_id,
+            "url": f"https://www.youtube.com/channel/{channel_id}",
+            "name": info.get("author") or channel_id, "handle": info.get("uploader_id"),
+        }
+    elif platform == "bilibili" and str(info.get("channel_id") or "").isdigit():
+        mid = str(info["channel_id"])
+        source_id = f"bili-{mid}"
+        fields = {
+            "platform": "bilibili", "mid": mid,
+            "url": f"https://space.bilibili.com/{mid}", "name": info.get("author") or mid,
+        }
+    else:
+        return "manual"
+    if store.get_source(source_id) is None:
+        pin_source({"id": source_id, **fields})
+    return source_id
+
+
 def handle_poll(job):
     source = store.get_source(job["target"])
-    if not source or source.get("removed"):
+    if not source or source.get("removed") or source.get("tracked") is False:
         return
     backfill = not source.get("backfilled_at")
     platform = source["platform"]

@@ -13,6 +13,7 @@ def main():
     sub.add_parser("favorites", help="按收藏重新生成 favorites/ 下的 Markdown")
     add = sub.add_parser("add-source", help="添加来源")
     add.add_argument("url")
+    add.add_argument("--skip-shorts", action="store_true", help="YouTube 频道不抓 Shorts")
     submit = sub.add_parser("submit", help="投递单条链接")
     submit.add_argument("url")
     args = parser.parse_args()
@@ -38,7 +39,7 @@ def main():
             print(f"{row['kind']:<11} {row['status']:<8} {row['n']}")
     elif args.command == "add-source":
         from fkslop import pipeline
-        print(json.dumps(pipeline.add_source(args.url), ensure_ascii=False, indent=2))
+        print(json.dumps(pipeline.add_source(args.url, exclude_shorts=args.skip_shorts), ensure_ascii=False, indent=2))
     elif args.command == "submit":
         from fkslop import pipeline
         print(json.dumps(pipeline.submit_url(args.url), ensure_ascii=False, indent=2))

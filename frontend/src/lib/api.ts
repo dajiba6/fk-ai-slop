@@ -31,8 +31,12 @@ export type Source = {
   name: string
   url: string
   removed?: boolean
+  /** false: created from one submitted link, and not polled. */
+  tracked?: boolean
   last_polled?: string
   last_error?: string
+  /** YouTube only. Later polls and the first backfill leave Shorts out. */
+  exclude_shorts?: boolean
 }
 
 export type Paragraph = { start: number; text: string; heading: string | null }
