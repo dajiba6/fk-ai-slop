@@ -162,6 +162,32 @@ function Figure({ alt, ...props }: ComponentProps<"img">) {
   )
 }
 
+function OriginalNote({ id, href }: { id: string; href: string }) {
+  const [broken, setBroken] = useState(false)
+  return (
+    <a
+      id="original"
+      href={href}
+      target="_blank"
+      rel="noopener"
+      className="relative mx-auto mb-8 block max-w-sm scroll-mt-20 overflow-hidden rounded-lg bg-[#e8e8e8]"
+    >
+      {!broken && (
+        <img src={`/thumb/${id}`} alt="" className="w-full" onError={() => setBroken(true)} />
+      )}
+      <span
+        className={
+          broken
+            ? "flex items-center gap-1.5 px-4 py-3 text-sm font-semibold"
+            : "absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/70 px-4 pt-10 pb-3 text-sm font-semibold text-white"
+        }
+      >
+        <ExternalLink className="size-4" /> 在小红书打开
+      </span>
+    </a>
+  )
+}
+
 export function PostPage() {
   const { id = "" } = useParams()
   // A fresh page per item, so following a link to another item re-reads its #t= start.
@@ -545,25 +571,7 @@ function Post({ id }: { id: string }) {
         </div>
       )}
 
-      {linkOnly && (
-        <a
-          id="original"
-          href={item.url}
-          target="_blank"
-          rel="noopener"
-          className="relative mx-auto mb-8 block max-w-sm scroll-mt-20 overflow-hidden rounded-lg bg-[#e8e8e8]"
-        >
-          <img
-            src={`/thumb/${item.id}`}
-            alt=""
-            className="w-full"
-            onError={(event) => (event.currentTarget.style.display = "none")}
-          />
-          <span className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/70 px-4 pt-10 pb-3 text-sm font-semibold text-white">
-            <ExternalLink className="size-4" /> 在小红书打开
-          </span>
-        </a>
-      )}
+      {linkOnly && <OriginalNote id={item.id} href={item.url} />}
 
       {summary ? (
         <section id="summary" className="prose-reading mb-10 rounded-xl bg-card-soft px-6 py-5 text-[17px]">

@@ -37,9 +37,13 @@ def note_url(note_id, token):
 
 
 def cover(url):
-    """Signed webp cover URLs expire; the image ID gives a stable JPEG."""
-    match = re.search(r"/([0-9a-z]{30,})(?:!|\?|$)", url or "")
-    return f"https://sns-img-qc.xhscdn.com/{match.group(1)}?imageView2/2/w/640/format/jpg" if match else url
+    """Signed cover URLs expire. The image ID is stable; spectrum files live under that directory."""
+    match = re.search(r"/((?:spectrum/)?[0-9a-z]{30,})(?:!|\?|$)", url or "")
+    if not match:
+        return url
+    path = match.group(1)
+    query = "" if path.startswith("spectrum/") else "?imageView2/2/w/640/format/jpg"
+    return f"https://sns-img-qc.xhscdn.com/{path}{query}"
 
 
 def _get(url, follow):

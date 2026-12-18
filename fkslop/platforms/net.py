@@ -93,7 +93,8 @@ def youtube_auth_args():
 
 
 def download(url, target: Path, platform=None):
-    headers = {"Referer": "https://www.bilibili.com/"} if platform == "bilibili" else {}
+    referer = {"bilibili": "https://www.bilibili.com/", "xiaohongshu": "https://www.xiaohongshu.com/"}
+    headers = {"Referer": referer[platform]} if platform in referer else {}
     with http_client(platform) as client:
         response = client.get(url, headers=headers)
         response.raise_for_status()
