@@ -20,7 +20,7 @@ description: fk ai slop 阅读站「延伸调查」的格式与发布：MCP 连�
 2. `get_item(id, part="summary")`：看 AI 总结，以及 `derived` 里已经有的延伸调查，不要重复。
 3. `get_item(id, part="transcript")`：读那一段逐字稿。每个切块带 `start` 秒数，用 `offset_chunk` 翻页。逐字稿是语音识别的，人名和数字可能识别错，按上下文判断，必要时去外部核对。
 4. 按 fk-insight-article 的「资料怎么用」查外部资料，每条外部事实记下来源网址。
-5. 按 fk-insight-article 写正文，遵守下面的格式规则。
+5. 按 fk-insight-article 写正文。`## 🎯 一屏看懂` 后面紧接原话一节，这一节用报告的语言，不附视频原文。再遵守下面的格式规则。
 6. `check_derived_article`：把 `errors` 逐条改掉，直到 `ok` 为 `true`。`warnings` 也看一下。
 7. `publish_derived_article`：把返回的 `url` 告诉用户。要修改已发布的文章，带上它的 `id` 再发一次。
 
